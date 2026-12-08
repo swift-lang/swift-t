@@ -51,13 +51,13 @@ export SPEC_TK='tk==8.6.13=hbeba79b_4'
 # │ tk-8.6.13-hbeba79b_4, tk-8.6.15-*              │ no (works)      │
 # └────────────────────────────────────────────────┴─────────────────┘
 
-# Your local build resolved to hbeba79b_4 (good); GitHub pulled a _3 build (bad). The pin lives in dev/conda/osx-arm64/deps.sh:21 →
-# SPEC_TK='tk==8.6.13'.
+# Your local build resolved to hbeba79b_4 (good); GitHub pulled a _3 build (bad). The pin lives in dev/conda/osx-arm64/deps.sh:27 →
+# SPEC_TK='tk==8.6.13=hbeba79b_4'.
 
 # Fix options
 
-# 1. Tighten the tk pin (quickest, targeted). In deps.sh, pin to the good build so GitHub can't pick a _3:
-# export SPEC_TK='tk==8.6.13=hbeba79b_4'   # or simply tk>=8.6.15
+# 1. APPLIED: Tighten the tk pin to the good build so GitHub can't pick a _3:
+# export SPEC_TK='tk==8.6.13=hbeba79b_4'   (line 27 above)
 # 2. Fix it at the source so no tk build can poison the link (most robust). Force two-level bind of libc symbols to libSystem by searching it
 # before -ltcl8.6, e.g. add -lSystem early, or (simplest and historically used here) re-enable flat namespace on Mac — turbine/code/Makefile.in:139
 # has MAC_FLAT = # -Wl,-flat_namespace deliberately commented out. The real reason -ltcl8.6 appears before libSystem should also be looked at;
