@@ -30,8 +30,6 @@ link:guide.html[installation instructions].
 
 === 1.7.0
 
-WIP
-
 * http://swift-lang.github.io/swift-t-downloads/1.7/swift-t-1.7.0.tar.gz[swift-t-1.7.0.tar.gz] (11 MB)
 
 * 2026-11-17
@@ -67,6 +65,22 @@ WIP
 === 1.6.9
 
 Version 1.6.9 is an Anaconda-only release that has most of the features of release 1.7.0.
+
+* http://swift-lang.github.io/swift-t-downloads/1.6/swift-t-1.6.9.tar.gz[swift-t-1.6.9.tar.gz] (11 MB)
+
+* 2026-07-29
+
+* ExM c-utils 0.6.5
+* ADLB/X      1.0.7
+* Turbine     1.5.2
+* STC         1.0.8
+
+*Changes:*
+
+* STC priority improvements
+* Update ANTLR to reduce spurious warnings
+* Properly shuts down Python at workflow exit time, allowing user cleanup with Python +@atexit.register+ functions
+* New arguments() feature
 
 === 1.6.7
 
