@@ -13,6 +13,9 @@ set -eu
 #   BUILD_NUMBER  conda build number (default 0)
 #   R_VERSION     R version passed to conda-build.sh -r (default 4.4;
 #                 unused on osx-arm64)
+#   FORCE         1: rebuild even if the package is already in pkgs/.
+#                 The old pkgs/ file is kept as .conda.~N~ and the old
+#                 conda-bld output is moved aside first.  (build-all.zsh -f)
 #
 # Timing is appended to LOGS/timing.log.  Each build's output goes to
 # LOGS/pyVERSION-FLAVOR.out.
@@ -25,14 +28,15 @@ TIMING=$LOGS/timing.log
 PLATFORM=osx-arm64
 BUILD_NUMBER=${BUILD_NUMBER:-0}
 R_VERSION=${R_VERSION:-4.4}
+FORCE=${FORCE:-0}
 
 V=${1:?usage: build-1.zsh VERSION}
 
 SWIFT_VERSION=$(grep '^SWIFT_T_VERSION=' $TOP/311/dev/get-versions.sh | cut -d= -f2)
 
-# Find this version's line in pythons.txt
-LINE=$(grep "^$V " $DEV_CONDA/pythons.txt 2>/dev/null || true)
-if [[ -z $LINE ]] {
+# Find this version line in pythons.txt
+LINE=$(grep "^$V " $TOP/pythons.txt 2>/dev/null || true)
+if (( ${#LINE} == 0 )) {
   print "build-1: no Python $V in pythons.txt; run gen-build.zsh" >&2
   exit 1
 }
@@ -55,9 +59,9 @@ print "build-1: py$V  python $PYVER  swift-t $SWIFT_VERSION"
 
 for FLAVOR in swift-t swift-t-r
 do
-  PKG=$PKGS/$FLAVOR-$SWIFT_VERSION-py${V}_0.conda
-  if [[ -f $PKG ]] {
-    print "build-1: $FLAVOR: already in pkgs/, skipped"
+  PKG=$PKGS/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda
+  if [[ -f $PKG && $FORCE != 1 ]] {
+    print "build-1: $FLAVOR: already in pkgs/, skipped (use -f to rebuild)"
     continue
   }
 
@@ -67,6 +71,14 @@ do
     RARGS=()
   }
   LOG=$LOGS/py$V-$FLAVOR.out
+
+  # conda-build.sh refuses a BUILD_NUMBER that already exists in conda-bld,
+  # so a forced rebuild moves the old output aside first
+  OLD_BUILT=$PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda
+  if [[ $FORCE == 1 && -f $OLD_BUILT ]] {
+    mv $OLD_BUILT $OLD_BUILT.$(date +%s).replaced
+    print "build-1: $FLAVOR: old conda-bld output moved aside"
+  }
 
   print "build-1: $FLAVOR: building; log $LOG"
   START=$(date '+%F %T')
@@ -80,19 +92,23 @@ do
 
   T1=$(date +%s)
   END=$(date '+%F %T')
-  print "$END END   py$V $FLAVOR $SWIFT_VERSION rc=$RC secs=$((T1-T0))" >> $TIMING
+  ELAPSED=$((T1-T0))
+  MMSS=$(printf '%02d:%02d' $((ELAPSED/60)) $((ELAPSED%60)))
+  print "$END END   py$V $FLAVOR $SWIFT_VERSION exit=$RC time=$MMSS" >> $TIMING
 
   if (( RC != 0 )) {
     print "build-1: $FLAVOR: FAILED (rc=$RC); see $LOG" >&2
     exit $RC
   }
 
-  BUILT=$PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}_0.conda
+  BUILT=$PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda
   if [[ ! -f $BUILT ]] {
     print "build-1: $FLAVOR: build reported success but $BUILT is missing" >&2
     exit 1
   }
-  cp $BUILT $PKG
+  # An older pkgs/ file is kept as .conda.~N~ by mv --backup=numbered
+  cp $BUILT $PKG.new
+  mv --backup=numbered $PKG.new $PKG
   print "build-1: $FLAVOR: copied to $PKG"
 
   # Timing for this package, next to it in pkgs/

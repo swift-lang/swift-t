@@ -8,20 +8,25 @@ set -eu
 # Timing for each build is in /tmp/woz/claude/build-logs/timing.log.
 #
 # Usage:
-#   build-all.zsh [-j N] [TARGET ...]
+#   build-all.zsh [-f] [-j N] [TARGET ...]
+#     -f        force: rebuild packages that are already in pkgs/
+#               (old packages are kept as .conda.~N~)
 #     -j N      number of parallel builds (default: 5, or $JOBS)
 #     TARGET    make target, e.g. pkgs-312.  Default: all
 #
 # Examples:
 #   build-all.zsh                 # all packages, 5 at a time
 #   build-all.zsh -j 2 pkgs-313   # Python 3.13 only, both flavors
+#   build-all.zsh -f pkgs-311     # rebuild Python 3.11, both flavors
 #   build-all.zsh timing          # show the timing log
 
 DEV_CONDA=${0:A:h}
 
 JOBS=${JOBS:-5}
-zparseopts -D -E -F j:=J
+zparseopts -D -E -F j:=J f=FORCE_OPT
 if (( ${#J} )) JOBS=${J[2]}
+# build-1.zsh reads FORCE from the environment (make passes it on)
+if (( ${#FORCE_OPT} )) export FORCE=1
 
 TARGETS=( ${@:-all} )
 LOGS=/tmp/woz/claude/build-logs
