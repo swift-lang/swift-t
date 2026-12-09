@@ -3,7 +3,7 @@
 # from all Swift/T components
 
 # This has to be manually edited:
-SWIFT_T_VERSION=1.7.0
+SWIFT_T_VERSION=1.7.1
 
 THIS=$( cd $( dirname $0 ) ; /bin/pwd )
 SWIFT_TOP=$( cd $THIS/.. ; /bin/pwd )
