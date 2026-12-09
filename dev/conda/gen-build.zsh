@@ -3,11 +3,8 @@ set -eu
 
 # GEN-BUILD
 # Look at the Python installations and installers, then write two files
-# in this directory:
-#
-# Files are written to the working directory of the caller (normally the
-#   swift-t workspace above the clones), which is where build-1.zsh and
-#   build-all.mk look for them.
+# to the working directory of the caller (normally the swift-t workspace
+# above the clones), which is where build-1.zsh and build-all.mk look:
 #
 #   pythons.txt  one line per Python version:
 #                VERSION PYTHON_VERSION BIN PREFIX CLONE STATUS
