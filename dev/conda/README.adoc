@@ -8,7 +8,9 @@ toc::[]
 
 == Quickstart
 
-* Use `PLATFORM/conda-platform.sh` to build the Conda package.
+* Use `conda-build.sh [-r RV] PLATFORM BUILD_NUMBER` to build the Conda package.
+** Run it from `dev/conda/` (or with its full path).
+** `conda-platform.sh` is deprecated and exits with an error.
 ** This always does `conda build purge-all`, which is necessary
 * Use `conda-install.sh` to install the Conda package
 ** This installs the deps separately
@@ -62,8 +64,8 @@ The output from `build-generic.sh`.  Should be in `RECIPE_DIR`.
 
 == Script architecture
 
-. Each `RECIPE_DIR` directory has a `conda-platform.sh` script to start the build.
-. This calls the top-level `conda-build.sh` script.
+. You start the build with the top-level `conda-build.sh PLATFORM BUILD_NUMBER`.
+  (The old per-platform `conda-platform.sh` is deprecated.)
 . `conda-build.sh` calls back to `RECIPE_DIR/deps.sh` to set up platform-specific dependencies
 . This sets up `meta.yaml` for the `RECIPE_DIR`
 . `conda build` calls `build.sh` for the `RECIPE_DIR`, but this simply
@@ -85,11 +87,19 @@ Setup:
   This source code location is hard-coded into `meta.yaml`.
 ** Thus, the working Swift/T clone and the copy in `$TMP/distro` must be
    identical!  Version numbers are pulled from the working clone.
+** The export in `$TMP/distro` does not contain `dev/conda/`.
+   Run the build scripts from a Swift/T clone, not from the export.
+** Commit or revert any local changes before exporting.  An export made
+   from a dirty clone may not match the commit recorded in the package.
 
 Loop:
 
-* Run `conda-build.sh [PLATFORM]`.  See notes there.
-** Provide `-r` to build with R
+* Run `conda-build.sh [-Cv] [-r RV] PLATFORM BUILD_NUMBER`.  See notes there.
+** Example: `conda-build.sh osx-arm64 0`
+** `BUILD_NUMBER` must be a non-negative integer, and must be bumped if a
+   package with the same name and version already exists in `conda-bld`.
+** Provide `-r RV` to build `swift-t-r` instead of `swift-t`.
+   On `osx-arm64`, `RV` is unused (see "Options with R" below).
 * Check `conda-build.log` (`LOG`) for errors.
 * Add debug output to `build.sh` as needed to diagnose problems.
 * Run `conda-install.sh` to test the installation.  See notes there.
@@ -97,7 +107,7 @@ Loop:
 == To create a new platform
 
 * Copy the platform-specific directory
-* Run the `conda-platform.sh` script and debug it
+* Run `conda-build.sh -C PLATFORM 0` (configure-only) and debug it
 * Edit PLATFORM/deps.sh to modify the dependencies as needed
 
 == Anaconda tips
@@ -119,7 +129,8 @@ We call `conda build` inside our `conda-build.sh`
 .. Copies `build.sh` to that environment as `conda_build.sh'
 .. Runs your `build.sh` script in that environment
 .. Bundles the environment
-.. Leaves it at: `CONDA/conda-bld/linux-64/swift-t-*.tar.bz2`
+.. Leaves it at: `CONDA/conda-bld/PLATFORM/swift-t-*.conda`
+   (or `swift-t-r-*.conda` with R)
 . `conda install`
 .. Unpacks the bundle
 .. Performs path string renaming for libraries and scripts
@@ -139,7 +150,7 @@ Installing Miniconda should take less than 10 seconds.
 The Anaconda package name is taken from `meta.yaml` and put in the PKG.
 
 ----
-$ PKG=CONDA/conda-bld/linux-64/swift-t-*.tar.bz2
+$ PKG=CONDA/conda-bld/osx-arm64/swift-t-*.conda   # or swift-t-r-*.conda
 $ anaconda login
 $ anaconda upload $PKG
 ----
@@ -158,12 +169,10 @@ This fixes the libtinfow warning from ZSH on:
 . Linux Python 3.8
 
 `tk`::
-Pinned to `tk>=8.6.15` via `SPEC_TK` in `<platform>/deps.sh`, which flows
-through `pkgs-tk.yaml` into `meta.yaml`. The pin works around a `strstr`
-two-level-namespace symbol bug in some `tk==8.6.13` builds (see the comments
-in `deps.sh`). Note that `tk>=8.6.15` currently resolves only from the
-`defaults` channel: conda-forge has no `tk 8.6.15` (it jumps `8.6.13` ->
-`9.0.4`), so the build environment legitimately mixes channels here.
+On `osx-arm64`, pinned to `tk==8.6.13=hbeba79b_4` via `SPEC_TK` in
+`osx-arm64/deps.sh`, which flows through `pkgs-tk.yaml` into `meta.yaml`.
+The pin works around a `strstr` two-level-namespace symbol bug in some
+`tk==8.6.13` builds (see the comments in `deps.sh`).
 +
 Installing `tk` alongside `xorg-xorgproto` produces `ClobberError`s for the
 shared `include/X11/*.h` headers (e.g. `X.h`, `Xlib.h`, `keysym.h`). Both
@@ -203,6 +212,14 @@ Example:
 m4_ifelse(m4_getenv(ENABLE_R),`1',m4_include(pkgs-R.yaml))
 ----
 means: if `$ENABLE_R == 1`, include file `pkgs-R.yaml` here.
+
+== Options with R
+
+* `conda-build.sh -r RV` sets `R_VERSION` and builds `swift-t-r`.
+* On `osx-arm64`, `pkgs-R.yaml` always installs `emews-r>=9`, so `RV` is
+  not used.  Any value is accepted, but it has no effect.
+* On other platforms, `pkgs-R.yaml` uses `r=RV`, so `RV` must be a real
+  R version available from the channels.
 
 == Mac tricks
 
