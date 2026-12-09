@@ -1666,3 +1666,27 @@ this workflow clones the full swift-t repo rather than curl'ing just
 the install scripts, exercising a different code path.  ALL 8 matrix
 legs passed (ubuntu-latest and macOS-14, PY 3.11-3.14), including
 OS=macOS-14 PY=3.13.
+
+== Session notes: swift-t 1.7.1 builds (2026-12-09)
+
+* Release export: `dev/release/make-release-pkg.zsh` run from the 311 clone
+  (commit 1e8a2770, clean tree). Output: `/tmp/distro/swift-t-1.7.1/`.
+  Tarball md5: a7be85baf457d5d1cb9985631b381efb.
+  The 1.7.0 export is still in `/tmp/distro/swift-t-1.7.0`.
+* Miniconda installs in `/tmp/woz/claude/Miniconda/`:
+  311-B (3.11.13), 312-B (3.12.12), 313-B (3.13.9), 314-B (3.14.7).
+* Python 3.15:
+  - Base `315-B` installed from the 3.14 installer and left on 3.14.7.
+    Upgrading base to 3.15 failed: `conda-content-trust` in base conflicts with
+    every 3.15 build.
+  - conda-forge 3.15.0rc1-rc3 (standard build) requires `_python_rc`, which is
+    not published on conda-forge or defaults. Free-threaded rc builds
+    (`cp315t`) fail the same way.
+  - Final release used instead: `envs/py315` created with
+    `conda create -p .../315-B/envs/py315 -c conda-forge python=3.15`
+    (Python 3.15.2). This does not touch base.
+  - Revisit once conda-forge publishes `_python_rc` and a standard rc build.
+* Channel check (before 1.7.1 work): the `swift-t` channel's latest is 1.6.9.
+  1.6.9 has osx-arm64 and linux-64 builds only. There are no 1.7.0 uploads.
+* Build note: `conda-build.sh` requires conda-build in the same bin as python.
+  `setup-conda.sh` run in each environment before building.

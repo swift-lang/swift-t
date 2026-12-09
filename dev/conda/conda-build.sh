@@ -176,6 +176,9 @@ export USE_NCURSES=0
 export USE_TK=0
 export USE_ZLIB=0
 export USE_ZSH=1
+# libpython: needed for Python 3.15 (conda-forge python 3.15.2 does not
+#     depend on it); set by deps.sh where required
+export USE_LIBPYTHON=0
 export SPEC_MPICH="mpich-mpicc"
 export SPEC_CLANG=""
 

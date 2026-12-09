@@ -60,6 +60,8 @@ m4_ifelse(m4_getenv(ENABLE_R),    `1', m4_include(pkgs-R.yaml))m4_dnl
     - python m4_getenv(PYTHON_SERIES)
     - openjdk>=17  # Security issue in Java < 11.72.19
     - m4_getenv(SPEC_MPICH)
+m4_ifelse(m4_getenv(USE_LIBPYTHON), `1', `    - libpython >=3.15,<3.16
+')m4_dnl
 m4_ifelse(m4_getenv(USE_ZLIB),    `1', m4_include(pkgs-zlib.yaml))m4_dnl
 m4_ifelse(m4_getenv(USE_NCURSES), `1', m4_include(pkgs-ncurses.yaml))m4_dnl
 m4_ifelse(m4_getenv(USE_TK),      `1', m4_include(pkgs-tk.yaml))m4_dnl
@@ -70,6 +72,8 @@ m4_ifelse(m4_getenv(ENABLE_R),    `1', m4_include(pkgs-R.yaml))m4_dnl
     - openjdk>=17
     - m4_getenv(SPEC_MPICH)
     - swig
+m4_ifelse(m4_getenv(USE_LIBPYTHON), `1', `    - libpython >=3.15,<3.16
+')m4_dnl
 m4_ifelse(m4_getenv(USE_CLANG),   `1', m4_include(pkgs-clang.yaml))m4_dnl
 m4_ifelse(m4_getenv(USE_ZLIB),    `1', m4_include(pkgs-zlib.yaml))m4_dnl
 m4_ifelse(m4_getenv(USE_NCURSES), `1', m4_include(pkgs-ncurses.yaml))m4_dnl

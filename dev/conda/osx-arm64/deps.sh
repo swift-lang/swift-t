@@ -14,6 +14,12 @@ if [[ ${PYTHON_VERSION} == 3.13.* ]] {
   export SPEC_PYTHON="python==$PYTHON_VERSION"
 }
 
+# Python 3.15 (conda-forge 3.15.2) does not depend on libpython,
+#     but the turbine link needs -lpython3.15.  Add it explicitly.
+if [[ ${PYTHON_VERSION} == 3.15.* ]] {
+  export USE_LIBPYTHON=1
+}
+
 # Prevent MPICH from updating Clang to 19
 # SPEC_CLANG='clang==16.0.6'
 export SPEC_CLANG='clang==18.1.8'
