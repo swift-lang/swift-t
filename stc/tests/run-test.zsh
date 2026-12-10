@@ -5,10 +5,10 @@ set -eu
 # TURBINE_HOME must be set to a valid Turbine install, or turbine must be
 # in the path
 # Set VALGRIND=/path/to/valgrind (or VALGRIND=valgrind) to run Turbine
-#     under valgrind, with Turbine's suppressions file and 30-frame
-#     stacks, and fail the test on valgrind errors.  This sets
-#     TURBINE_INTERPOSER unless it is already set; a custom
-#     TURBINE_INTERPOSER should run valgrind.
+#     under valgrind, with Turbine's suppressions file, 30-frame
+#     stacks and a full leak check, and fail the test on valgrind
+#     errors.  This sets TURBINE_INTERPOSER unless it is already
+#     set; a custom TURBINE_INTERPOSER should run valgrind.
 
 # Defaults:
 VERBOSE=0
@@ -100,8 +100,10 @@ then
   if (( ! ${+TURBINE_INTERPOSER} ))
   then
     # Record stacks deep enough to reach the MPI frames that the
-    # suppressions match: the default of 12 is not always enough
-    VALGRIND_ARGS="--num-callers=30"
+    # suppressions match: the default of 12 is not always enough.
+    # A full leak check prints each lost block with its stack, so a
+    # leak that fails a test shows where it was allocated.
+    VALGRIND_ARGS="--num-callers=30 --leak-check=full"
     SUPP=${TURBINE:h:h}/etc/turbine.supp
     if [[ -f ${SUPP} ]]
     then
