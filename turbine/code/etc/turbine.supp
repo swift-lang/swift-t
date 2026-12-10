@@ -2,7 +2,9 @@
 # Valgrind memcheck suppressions file
 # Suppresses known memcheck leaks in Tcl, MPICH, and OpenMPI
 # Turbine/ADLB/C-Utils should have no leaks
-# No leaks as of 2018-06-28, 2020-05-10
+# No leaks as of 2018-06-28, 2020-05-10, 2026-12-09
+#   2026-12-09: 000-noop and trace(42) under OpenMPI 4.1.6,
+#     and under MPICH 4.3.0 with Turbine 1.5.0
 
 # Suppressions are listed with library version and date of creation
 #    so that old suppressions can be removed if no longer necessary.
@@ -532,6 +534,46 @@
   ...
   fun:ompi_mpi_init
   ...
+}
+
+# The entries below match any leak inside MPI startup or shutdown,
+# rather than one call path each like the entries above, which stop
+# matching when the MPI library is upgraded.  This is safe because
+# Turbine/ADLB/C-Utils allocate nothing during these calls, so these
+# cannot hide a leak of ours.  Without them, every program leaks the
+# same ~17KB per rank under OpenMPI 4.1.6.
+# Requires --num-callers high enough to reach the MPI frame:
+# at least 12 for OpenMPI 4.1.6, likely more for later versions.
+# stc/tests/run-test.zsh passes --num-callers=30.
+
+{
+  # OpenMPI 4.1.6 2026-12-09
+  mpi-init-any-1
+  Memcheck:Leak
+  match-leak-kinds: definite,indirect
+  ...
+  fun:*MPI_Init*
+}
+
+{
+  # OpenMPI 4.1.6 2026-12-09
+  # As mpi-init-any-1, in case the MPI_Init frame itself is elided
+  ompi-init-any-1
+  Memcheck:Leak
+  match-leak-kinds: definite,indirect
+  ...
+  fun:ompi_mpi_init
+}
+
+{
+  # OpenMPI 4.1.6 2026-12-09
+  # PMPI_Finalize does not appear on these stacks, so match the
+  # OpenMPI function it calls
+  ompi-finalize-any-1
+  Memcheck:Leak
+  match-leak-kinds: definite,indirect
+  ...
+  fun:ompi_mpi_finalize
 }
 
 # Local Variables:

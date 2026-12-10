@@ -2373,20 +2373,88 @@ xlb_data_finalize()
   return ADLB_DATA_SUCCESS;
 }
 
+/**
+   Collect the local data that permanent data still holds references
+   to, directly or through other such data.  Permanent data is never
+   garbage collected, so it never releases these references: the
+   data they refer to is alive by design, not leaked.
+   Data on other servers cannot be found from here.
+   This uses the garbage collection traversal, which also zeroes the
+   counts recorded in the held references, so call it only when all
+   data is about to be freed.
+   @param retained Filled with the IDs of the retained data
+ */
+static void
+find_retained(table_lp *retained)
+{
+  // Data already searched for references
+  table_lp scanned;
+  table_lp_init(&scanned, 1024);
+
+  // Each pass follows one more level of references held by
+  // retained data: stop when a pass finds nothing new
+  bool found = true;
+  while (found)
+  {
+    found = false;
+    TABLE_LP_FOREACH(&tds, item)
+    {
+      adlb_datum *d = item->data;
+      if (d == NULL || !d->status.set)
+        continue;
+      if (!d->status.permanent &&
+          !table_lp_contains(retained, item->key))
+        continue;
+      if (table_lp_contains(&scanned, item->key))
+        continue;
+      table_lp_add(&scanned, item->key, d);
+
+      // Collect the references this datum holds
+      xlb_refc_changes held;
+      xlb_refc_changes_init(&held);
+      adlb_data_code dc = xlb_datum_cleanup(&d->data, d->type,
+                    false, true, true, XLB_NO_ACQUIRE, &held);
+      if (dc == ADLB_DATA_SUCCESS)
+      {
+        for (int i = 0; i < held.count; i++)
+        {
+          adlb_datum_id id = held.arr[i].id;
+          if (!table_lp_contains(retained, id))
+          {
+            // Value unused: store the holder
+            table_lp_add(retained, id, d);
+            found = true;
+          }
+        }
+      }
+      xlb_refc_changes_free(&held);
+    }
+  }
+
+  table_lp_free_callback(&scanned, false, NULL);
+}
+
 static void
 report_leaks()
 {
   bool report_leaks_setting;
   getenv_boolean("ADLB_REPORT_LEAKS", false, &report_leaks_setting);
 
+  table_lp retained;
+  table_lp_init(&retained, 1024);
+  find_retained(&retained);
+
   TABLE_LP_FOREACH(&tds, item)
   {
     adlb_datum *d = item->data;
-    if (d == NULL || !d->status.permanent)
+    if (d != NULL && !d->status.permanent)
     {
       // Distinguish between leaked data, and unassigned data
       if (d->write_refcount == 0)
       {
+        // Held by permanent data: alive by design
+        if (table_lp_contains(&retained, item->key))
+          continue;
         DEBUG("LEAK: "ADLB_PRID, ADLB_PRID_ARGS(item->key,
                                                         d->symbol));
         if (report_leaks_setting)
@@ -2412,4 +2480,6 @@ report_leaks()
       }
     }
   }
+
+  table_lp_free_callback(&retained, false, NULL);
 }

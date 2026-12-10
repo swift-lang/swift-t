@@ -362,10 +362,21 @@ public class FixupVariables implements OptimizerPass {
     referencedGlobals.addAll(globals);
 
     /*
-     * Remove read references to globals.  Retain write since we'll need write
-     * refcounts to be passed in.
+     * Remove read references to globals: they are imported, not
+     * passed.  Retain writes outside the main block, so that
+     * enclosing continuations hold a write refcount on the global
+     * while this block writes it.  This matters when the global is
+     * also read here: it was imported for the read, and dropping
+     * its write too let the enclosing block close it while loop
+     * iterations still wrote.  Nothing encloses the main block, so
+     * drop writes there.
      */
-    result.removeReadWrite(globals);
+    result.removeRead(globals);
+    for (Var global: globals) {
+      if (!forcePassGlobal(block.getType(), global.storage(), true)) {
+        result.removeWritten(global);
+      }
+    }
 
     return result;
   }
@@ -548,15 +559,52 @@ public class FixupVariables implements OptimizerPass {
       }
     }
 
+    Collection<PassedVar> newPassedVars;
     if (fixupMode == FixupVarMode.REBUILD) {
-      continuation.setPassedVars(passedIn);
+      newPassedVars = passedIn;
     } else {
       assert(fixupMode == FixupVarMode.ADD);
-      Collection<PassedVar> newPassedVars;
       Collection<PassedVar> oldPassedVars = continuation.getPassedVars();
       newPassedVars = PassedVar.mergeLists(passedIn, oldPassedVars);
-      continuation.setPassedVars(newPassedVars);
     }
+    // Filter last: in ADD mode, old passed vars may include a global
+    // that the continuation now imports
+    continuation.setPassedVars(
+        removeImportedGlobals(continuation, newPassedVars));
+  }
+
+  /**
+   * Drop globals that the continuation's blocks import by name.
+   * An imported global must not also be passed: code generation
+   * would then declare it twice, as a parameter and as a global.
+   * @return the passed vars, without imported globals
+   */
+  private static List<PassedVar> removeImportedGlobals(
+      Continuation continuation, Collection<PassedVar> passed) {
+    List<PassedVar> result = new ArrayList<PassedVar>();
+    for (PassedVar pv: passed) {
+      if (!importedGlobal(continuation, pv.var)) {
+        result.add(pv);
+      }
+    }
+    return result;
+  }
+
+  /**
+   * @return true if var is a global that one of the continuation's
+   *         blocks imports by name
+   */
+  private static boolean importedGlobal(Continuation continuation,
+                                        Var var) {
+    if (!var.storage().isGlobal()) {
+      return false;
+    }
+    for (Block b: continuation.getBlocks()) {
+      if (b.variables().contains(var)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static void rebuildContinuationKeepOpenVars(Function function,

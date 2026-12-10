@@ -5,9 +5,10 @@ set -eu
 # TURBINE_HOME must be set to a valid Turbine install, or turbine must be
 # in the path
 # Set VALGRIND=/path/to/valgrind (or VALGRIND=valgrind) to run Turbine
-#     under valgrind, with Turbine's suppressions file, and fail the
-#     test on valgrind errors.  This sets TURBINE_INTERPOSER unless it
-#     is already set; a custom TURBINE_INTERPOSER should run valgrind.
+#     under valgrind, with Turbine's suppressions file and 30-frame
+#     stacks, and fail the test on valgrind errors.  This sets
+#     TURBINE_INTERPOSER unless it is already set; a custom
+#     TURBINE_INTERPOSER should run valgrind.
 
 # Defaults:
 VERBOSE=0
@@ -98,13 +99,15 @@ then
   fi
   if (( ! ${+TURBINE_INTERPOSER} ))
   then
+    # Record stacks deep enough to reach the MPI frames that the
+    # suppressions match: the default of 12 is not always enough
+    VALGRIND_ARGS="--num-callers=30"
     SUPP=${TURBINE:h:h}/etc/turbine.supp
     if [[ -f ${SUPP} ]]
     then
-      export TURBINE_INTERPOSER="${VALGRIND_EXE} --suppressions=${SUPP}"
-    else
-      export TURBINE_INTERPOSER=${VALGRIND_EXE}
+      VALGRIND_ARGS+=" --suppressions=${SUPP}"
     fi
+    export TURBINE_INTERPOSER="${VALGRIND_EXE} ${VALGRIND_ARGS}"
   fi
 fi
 
