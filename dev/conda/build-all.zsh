@@ -8,37 +8,40 @@ set -eu
 # Timing for each build is in /tmp/$USER/claude/build-logs/timing.log.
 #
 # Usage:
-#   build-all.zsh [-f] [-j N] [TARGET ...]
-#     -f        force: rebuild packages that are already in pkgs/
-#               (old packages are kept as .conda.~N~)
-#     -j N      number of parallel builds (default: 5, or $PARALLELISM)
-#     TARGET    make target, e.g. pkgs-312.  Default: all
+#   build-all.zsh -p PLATFORM [-f] [-j N] [TARGET ...]
+#     -p PLATFORM  conda platform to build, e.g. linux-64 (required)
+#     -f           force: rebuild packages that are already in pkgs/
+#                  (old packages are kept as .conda.~N~)
+#     -j N         number of parallel builds (default: 5, or $PARALLELISM)
+#     TARGET       make target, e.g. pkgs-312.  Default: all
 #
 # Examples:
-#   build-all.zsh                 # all packages, 5 at a time
-#   build-all.zsh -j 2 pkgs-313   # Python 3.13 only, both flavors
-#   build-all.zsh -f pkgs-311     # rebuild Python 3.11, both flavors
-#   build-all.zsh timing          # show the timing log
+#   build-all.zsh -p linux-64                 # all, 5 at a time
+#   build-all.zsh -p linux-64 -j 2 pkgs-313   # Python 3.13 only
+#   build-all.zsh -p linux-64 -f pkgs-311     # rebuild Python 3.11
+#   build-all.zsh timing                      # show the timing log
 
 DEV_CONDA=${0:A:h}
-TURBINE_TOP=${DEV_CONDA:h:h}
+TURBINE_TOP=${DEV_CONDA:h:h}/turbine
+PARALLELISM=${PARALLELISM:-5}
+LOGS=/tmp/$USER/claude/build-logs
+
 source $TURBINE_TOP/code/scripts/helpers.zsh
 
-PARALLELISM=${PARALLELISM:-5}
-zparseopts -D -E -F h=HELP j:=J f=FORCE_OPT
-
-if (( ${#HELP} )) {
+help()
+{
   cat <<'END'
-usage: build-all.zsh [-f] [-j N] [TARGET ...]
+usage: build-all.zsh -p PLATFORM [-f] [-j N] [TARGET ...]
        build-all.zsh timing
        build-all.zsh -h
 
-Build the swift-t Anaconda packages (osx-arm64) for every Python
+Build the swift-t Anaconda packages for PLATFORM for every Python
 version marked "ready" in pythons.txt.  Run gen-build.zsh first to
 create pythons.txt.  Each version runs build-1.zsh once, which builds
 swift-t and swift-t-r.  Packages already in pkgs/ are skipped unless -f.
 
 options:
+  -p PLATFORM  conda platform to build, e.g. linux-64 (required)
   -f        force: rebuild packages that are already in pkgs/
             (old packages are kept as .conda.~N~, old .time files
             as .time.~N~)
@@ -54,20 +57,27 @@ commands:
   timing    show the timing log (/tmp/woz/claude/build-logs/timing.log)
 
 examples:
-  build-all.zsh                  build everything still missing
-  build-all.zsh -j 2 pkgs-313    Python 3.13 only, both flavors
-  build-all.zsh -f pkgs-311      rebuild Python 3.11, both flavors
-  build-all.zsh timing           show the timing log
+  build-all.zsh -p linux-64                build everything still missing
+  build-all.zsh -p linux-64 -j 2 pkgs-313  Python 3.13 only, both flavors
+  build-all.zsh -p linux-64 -f pkgs-311    rebuild Python 3.11, both flavors
+  build-all.zsh timing                     show the timing log
 END
   exit 0
 }
 
+zparseopts -D -E -F h=HELP j:=J f=F p:=P
+if (( ${#HELP} )) help
 if (( ${#J} )) PARALLELISM=${J[2]}
 # build-1.zsh reads FORCE from the environment
-if (( ${#FORCE_OPT} )) export FORCE=1
+if (( ${#F} )) export FORCE=1
+# build-1.zsh and the make rules read PLATFORM from the environment
+if (( ${#P} )) {
+  export PLATFORM=${P[2]}
+} else {
+  abort "build-all.zsh: Provide -p PLATFORM (e.g. -p linux-64)"
+}
 
 TARGETS=( ${@:-all} )
-LOGS=/tmp/$USER/claude/build-logs
 
 mkdir -p $LOGS
 
@@ -81,8 +91,9 @@ msg()
   print "build-all.zsh:" ${*}
 }
 
+msg "PLATFORM:    $PLATFORM"
 msg "PARALLELISM: $PARALLELISM"
-msg "TARGETS: ${TARGETS[*]}"
+msg "TARGETS:     ${TARGETS[*]}"
 
 msg "START" ${(%)DATE_FMT_S}
 T0=$SECONDS

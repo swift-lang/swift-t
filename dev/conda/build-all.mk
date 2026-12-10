@@ -27,7 +27,7 @@ TARGETS := $(foreach v,$(READY),pkgs-$(v))
 
 all: $(TARGETS)
 
-# 311 and 315 share the 311 clone's osx-arm64/ directory, so 315 waits for 311
+# 311 and 315 share the 311 clone's PLATFORM/ directory, so 315 waits for 311
 ifneq ($(filter 311,$(READY))$(filter 315,$(READY)),311315)
 else
 pkgs-315: pkgs-311

@@ -11,9 +11,10 @@ set -eu
 #   VERSION  Python version without the dot, e.g. 312
 #
 # Environment:
+#   PLATFORM      conda platform to build, e.g. linux-64 (required;
+#                 build-all.zsh -p sets it)
 #   BUILD_NUMBER  conda build number (default 0)
-#   R_VERSION     R version passed to conda-build.sh -r (default 4.4;
-#                 unused on osx-arm64)
+#   R_VERSION     R version passed to conda-build.sh -r (default 4.4)
 #   FORCE         1: rebuild even if the package is already in pkgs/.
 #                 The old pkgs/ file is kept as .conda.~N~ and the old
 #                 conda-bld output is moved aside first.  (build-all.zsh -f)
@@ -26,7 +27,6 @@ TOP=${DEV_CONDA:h:h:h}
 PKGS=$TOP/pkgs
 LOGS=/tmp/woz/claude/build-logs
 TIMING=$LOGS/timing.log
-PLATFORM=osx-arm64
 BUILD_NUMBER=${BUILD_NUMBER:-0}
 R_VERSION=${R_VERSION:-4.4}
 FORCE=${FORCE:-0}
@@ -38,6 +38,9 @@ if (( ${#*} != 1 )) {
 V=$1
 
 source $TOP/$V/turbine/code/scripts/helpers.zsh
+
+if [[ ${PLATFORM:-} == "" ]] \
+  abort "build-1: PLATFORM not set; use build-all.zsh -p PLATFORM"
 
 msg()
 {
@@ -116,7 +119,7 @@ install-python()
   }
 }
 
-print "build-1: py$V  python $PYVER  swift-t $SWIFT_VERSION"
+msg "py$V  swift-t $SWIFT_VERSION"
 
 if [[ ! -x $BIN/conda-build || ! -x $BIN/python ]] \
   install-python
@@ -141,8 +144,10 @@ write-stats()
 
 for FLAVOR in swift-t swift-t-r
 do
-  PKG=$PKGS/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda
-  if [[ -f $PKG && $FORCE != 1 ]] {
+  # conda-build puts a hash in the Python tag (py311h3fd9d12_0), so
+  # match py311*_BUILD_NUMBER rather than an exact name
+  EXISTING=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  if (( ${#EXISTING} )) && [[ $FORCE != 1 ]] {
     msg "$FLAVOR: already in pkgs/, skipped (use -f to rebuild)"
     continue
   }
@@ -156,10 +161,13 @@ do
 
   # conda-build.sh refuses a BUILD_NUMBER that already exists in conda-bld,
   # so a forced rebuild moves the old output aside first
-  OLD_BUILT=$PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda
-  if [[ $FORCE == 1 && -f $OLD_BUILT ]] {
-    msg "$FLAVOR: archiving:" $( basename $OLD_BUILT )
-    mv $OLD_BUILT $OLD_BUILT.$(date +%s).replaced
+  OLD_BUILT=( $PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  if [[ $FORCE == 1 ]] {
+    for OLD in $OLD_BUILT
+    do
+      msg "$FLAVOR: archiving:" ${OLD:t}
+      mv $OLD $OLD.$(date +%s).replaced
+    done
   }
 
   msg "LOG: $LOG"
@@ -186,9 +194,11 @@ do
   if (( RC != 0 )) \
     abort "build-1: $FLAVOR: FAILED (rc=$RC); see $LOG"
 
-  BUILT=$PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda
-  if [[ ! -f $BUILT ]] \
-    abort "build-1: $FLAVOR: build reported success but $BUILT is missing"
+  BUILT_LIST=( $PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  if (( ${#BUILT_LIST} != 1 )) \
+    abort "build-1: $FLAVOR: expected one built package, found ${#BUILT_LIST}"
+  BUILT=$BUILT_LIST[1]
+  PKG=$PKGS/${BUILT:t}
 
   # An older pkgs/ file is kept as .conda.~N~ by mv --backup=numbered
   cp $BUILT $PKG.new

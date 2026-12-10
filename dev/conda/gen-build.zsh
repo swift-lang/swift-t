@@ -97,7 +97,9 @@ do
   NEED=0
   for F in swift-t swift-t-r
   do
-    if [[ ! -f $PKGS/$F-$SWIFT_VERSION-py${V}_0.conda ]] NEED=1
+    # conda-build adds a hash to the Python tag: py311h3fd9d12_0
+    EXISTING=( $PKGS/$F-$SWIFT_VERSION-py${V}*_0.conda(N) )
+    if (( ! ${#EXISTING} )) NEED=1
   done
   if [[ $STATUS != "ready" ]] {
     print "gen-build.zsh: py$V: $STATUS (build-1.zsh will install it)"
