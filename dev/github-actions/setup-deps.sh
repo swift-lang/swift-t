@@ -60,7 +60,7 @@ then
   then
     apt-add-archive
     sudo apt-get update
-    if ! apt_has_archive
+    if ! apt-has-archive
     then
       log "APT still cannot find Ubuntu packages!"
       exit 1
