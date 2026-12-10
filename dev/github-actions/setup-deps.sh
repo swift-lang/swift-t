@@ -25,9 +25,10 @@ apt-has-archive()
 }
 
 apt-add-archive()
-# Add the Ubuntu archive to the APT sources.  Some GitHub runner
-# images (ubuntu-26.04 20261207.648) shipped with no Ubuntu archive
-# configured, only packages.microsoft.com, so no package installed.
+# Add the Ubuntu archive to the APT sources.  Some GitHub runners
+# start with no Ubuntu archive configured, only
+# packages.microsoft.com, so no package installs.  Seen
+# intermittently on ubuntu-26.04 image 20261207.648 (2026-12-10).
 # Uses archive.ubuntu.com, which serves only x86_64.
 {
   local CODENAME
