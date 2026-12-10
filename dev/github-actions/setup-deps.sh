@@ -1,5 +1,7 @@
 #!/bin/bash
-set -eu
+# pipefail: the install below is piped through tee, which would
+# otherwise hide its failure
+set -eu -o pipefail
 
 # SETUP DEPS
 # Sets up system tools for a full Swift/T build
@@ -14,12 +16,56 @@ log()
   printf "setup-deps: %s\n" "$*"
 }
 
+apt-has-archive()
+# True if APT can install an ordinary Ubuntu package
+{
+  local CANDIDATE
+  CANDIDATE=$( apt-cache policy make | awk '/Candidate:/ {print $2}' )
+  [[ -n $CANDIDATE && $CANDIDATE != "(none)" ]]
+}
+
+apt-add-archive()
+# Add the Ubuntu archive to the APT sources.  Some GitHub runner
+# images (ubuntu-26.04 20261207.648) shipped with no Ubuntu archive
+# configured, only packages.microsoft.com, so no package installed.
+# Uses archive.ubuntu.com, which serves only x86_64.
+{
+  local CODENAME
+  CODENAME=$( . /etc/os-release ; echo $VERSION_CODENAME )
+  local KEYRING=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+  local SOURCES=/etc/apt/sources.list.d/swift-t-ubuntu-archive.sources
+  log "No Ubuntu archive in APT sources: adding $SOURCES"
+  sudo tee $SOURCES > /dev/null <<EOF
+Types: deb
+URIs: http://archive.ubuntu.com/ubuntu
+Suites: $CODENAME $CODENAME-updates
+Components: main universe
+Signed-By: $KEYRING
+
+Types: deb
+URIs: http://security.ubuntu.com/ubuntu
+Suites: $CODENAME-security
+Components: main universe
+Signed-By: $KEYRING
+EOF
+}
+
 log "Installing dependencies for OS=$MATRIX_OS ..."
 
 if [[ $MATRIX_OS == "ubuntu-latest" ]]
 then
   log "APT update ..."
   sudo apt-get update
+  if ! apt-has-archive
+  then
+    apt-add-archive
+    sudo apt-get update
+    if ! apt_has_archive
+    then
+      log "APT still cannot find Ubuntu packages!"
+      exit 1
+    fi
+  fi
   log "APT update OK."
   TOOL=( sudo apt-get install --yes )
   PKGS=(
