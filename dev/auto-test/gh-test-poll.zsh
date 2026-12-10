@@ -13,9 +13,14 @@ set -eu
 COMMIT=${1:-HEAD}
 INTERVAL=${2:-60}
 
+msg()
+{
+  print "gh-test-poll:" ${*}
+}
+
 # gh run list --commit matches only the full SHA
 SHA=$( git rev-parse $COMMIT )
-print "gh-test-poll: commit ${SHA[1,9]}, every ${INTERVAL}s"
+msg "commit ${SHA[1,9]}, every ${INTERVAL}s"
 
 # Fields are separated by "|": KIND|STATE|CONCLUSION|RUN|JOB|ID
 JQ='.name as $n
@@ -51,10 +56,10 @@ do
       SEEN[$KEY]=1
       if [[ $KIND == RUN ]]
       then
-        print "$WORKFLOW: OVERALL $CONCLUSION"
+        msg "$WORKFLOW: OVERALL $CONCLUSION"
         if [[ $CONCLUSION != success ]] FAILURES=$(( FAILURES + 1 ))
       else
-        print "$WORKFLOW / $JOB: $CONCLUSION"
+        msg "$WORKFLOW / $JOB: $CONCLUSION"
       fi
     done
   done
@@ -63,6 +68,9 @@ do
   sleep $INTERVAL
 done
 
-print "gh-test-poll: ${#RUNS} runs done, ${FAILURES} not successful"
-if (( FAILURES > 0 )) exit 1
-exit 0
+msg "runs: ${#RUNS}"
+if (( FAILURES > 0 )) {
+  msg "failures: ${FAILURES}"
+  exit 1
+}
+msg "SUCCESS"
