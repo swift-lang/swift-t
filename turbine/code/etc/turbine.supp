@@ -576,6 +576,18 @@
   fun:ompi_mpi_finalize
 }
 
+{
+  # OpenMPI 5 with system PMIx 2.13.9 (Ubuntu) 2026-12-10
+  # Leaks from PMIx's own background thread (libevent loop), which
+  # never runs Swift/T code.  These stacks have no MPI frame, so the
+  # entries above cannot match them.
+  pmix-any-1
+  Memcheck:Leak
+  match-leak-kinds: definite,indirect
+  ...
+  obj:*libpmix.so*
+}
+
 # Local Variables:
 # mode: sh
 # sh-basic-offset: 2
