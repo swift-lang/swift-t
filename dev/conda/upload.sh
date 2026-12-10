@@ -8,9 +8,11 @@ set -eu
 THIS=${0:A:h}
 source $THIS/../../turbine/code/scripts/helpers.zsh
 
-FORCE=""
-zparseopts -D -E f=F
+FORCE=
+YES=0
+zparseopts -D -E f=F y=Y
 if (( ${#F} )) FORCE="--force"
+if (( ${#Y} )) YES=1
 
 if (( ${#*} != 1 )) abort "upload.sh: Provide PKG!"
 PKG=$1
@@ -29,9 +31,11 @@ print "HASH: ${HASH[1]}"
 if (( ${#FORCE} )) print "FORCING!"
 
 print
-printf "CONFIRM? "
-read -t 30 _ && print "YES" || print "TIMEOUT"
-print
+if (( ! YES )) {
+  printf "CONFIRM? "
+  read -t 30 _ && print "YES" || print "TIMEOUT"
+  print
+}
 
 # Mac renice does not respect --version
 PRIORITY="--priority"
