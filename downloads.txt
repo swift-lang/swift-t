@@ -28,6 +28,19 @@ link:guide.html[installation instructions].
 [[stable]]
 == Current/stable: Series 1.7
 
+=== 1.7.1
+
+* http://swift-lang.github.io/swift-t-downloads/1.7/swift-t-1.7.1.tar.gz[swift-t-1.7.1.tar.gz] (11 MB)
+
+* 2026-12-09
+
+* ExM c-utils 0.7.1
+* ADLB/X      1.1.1
+* Turbine     1.6.1
+* STC         1.1.1
+
+* Better use of +TURBINE_HOME+
+
 === 1.7.0
 
 * http://swift-lang.github.io/swift-t-downloads/1.7/swift-t-1.7.0.tar.gz[swift-t-1.7.0.tar.gz] (11 MB)
