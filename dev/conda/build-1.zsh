@@ -20,7 +20,7 @@ set -eu
 #                 conda-bld output is moved aside first.  (build-all.zsh -f)
 #
 # Timing is appended to LOGS/timing.log.  Each build's output goes to
-# LOGS/pyVERSION-FLAVOR.out.  Install output goes to LOGS/install-pyVERSION.out.
+# LOGS/pyVERSION-PKG.out.  Install output goes to LOGS/install-pyVERSION.out.
 
 DEV_CONDA=${0:A:h}
 TOP=${DEV_CONDA:h:h:h}
@@ -110,6 +110,16 @@ install-python()
             "python=3.15"
   }
 
+  # conda-forge python 3.15 does not pull in the shared libpython; the
+  # swift-t link needs libpython3.15.so in this environment's lib/
+  if [[ $V == 315 && ! -e $PREFIX/lib/libpython3.15.so ]] {
+    msg "py$V: installing libpython into $PREFIX"
+    do-step $BASE/bin/conda install -y -p $PREFIX -c conda-forge \
+            libpython
+  }
+  if [[ $V == 315 && ! -e $PREFIX/lib/libpython3.15.so ]] \
+    abort "build-1: py$V: libpython3.15.so still missing in $PREFIX/lib"
+
   if [[ ! -x $PREFIX/bin/conda-build || ! -x $PREFIX/bin/anaconda ]] {
     msg "py$V: installing conda-build and anaconda-client"
     local CHANNEL=()
@@ -131,7 +141,7 @@ if [[ ! -x $BIN/conda-build || ! -x $BIN/anaconda ]] \
 
 export PATH=$BIN:$PATH
 
-write-stats()
+print-stats()
 # All variables dynamic
 {
   print "package: ${PKG:t}"
@@ -142,38 +152,41 @@ write-stats()
   print "exit:    $RC"
 }
 
-for FLAVOR in swift-t swift-t-r
+for PKG in swift-t swift-t-r
 do
   # conda-build puts a hash in the Python tag (py311h3fd9d12_0), so
   # match py311*_BUILD_NUMBER rather than an exact name
-  EXISTING=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  LABEL=$PKG-$SWIFT_VERSION-py${V}
+  EXISTING=( $PKGS/${LABEL}*_${BUILD_NUMBER}.conda(N) )
   if (( ${#EXISTING} )) && [[ $FORCE != 1 ]] {
-    msg "$FLAVOR: already in pkgs/, skipped (use -f to rebuild)"
+    msg "$PKG: already in pkgs/, skipped (use -f to rebuild)"
     continue
   }
 
-  if [[ $FLAVOR == swift-t-r ]] {
+  if [[ $PKG == swift-t-r ]] {
     R_ARGS=( -r $R_VERSION )
   } else {
     R_ARGS=()
   }
-  LOG=$LOGS/py$V-$FLAVOR.out
+  LOG=$LOGS/py$V-$PKG.out
 
+  # Build output directory:
+  BLD=$PREFIX/conda-bld/$PLATFORM
   # conda-build.sh refuses a BUILD_NUMBER that already exists in conda-bld,
   # so a forced rebuild moves the old output aside first
-  OLD_BUILT=( $PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  OLD_BUILT=( $BLD/${LABEL}*_${BUILD_NUMBER}.conda(N) )
   if [[ $FORCE == 1 ]] {
     for OLD in $OLD_BUILT
     do
-      msg "$FLAVOR: archiving:" ${OLD:t}
+      msg "$PKG: archiving:" ${OLD:t}
       mv $OLD $OLD.$(date +%s).replaced
     done
   }
 
   msg "LOG: $LOG"
-  msg "$FLAVOR: building..."
+  msg "running:" "conda-build.sh" $R_ARGS $PLATFORM $BUILD_NUMBER
   START=${(%)DATE_FMT_S}
-  timing "$START START py$V $FLAVOR $SWIFT_VERSION"
+  timing "$START START py$V $PKG $SWIFT_VERSION"
   T0=$SECONDS
 
   set +e
@@ -189,28 +202,28 @@ do
   END=${(%)DATE_FMT_S}
   ELAPSED=$[ T1 - T0 ]
   printf -v MMSS '%02d:%02d' $[ ELAPSED / 60 ] $[ ELAPSED % 60 ]
-  timing "$END END   py$V $FLAVOR $SWIFT_VERSION exit=$RC time=$MMSS"
+  timing "$END END   py$V $PKG $SWIFT_VERSION exit=$RC time=$MMSS"
 
   if (( RC != 0 )) \
-    abort "build-1: $FLAVOR: FAILED (rc=$RC); see $LOG"
+    abort "build-1: $PKG: FAILED (rc=$RC); see $LOG"
 
-  BUILT_LIST=( $PREFIX/conda-bld/$PLATFORM/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  BUILT_LIST=( $BLD/${LABEL}*_${BUILD_NUMBER}.conda(N) )
   if (( ${#BUILT_LIST} != 1 )) \
-    abort "build-1: $FLAVOR: expected one built package, found ${#BUILT_LIST}"
+    abort "build-1: $PKG: expected 1 package, found ${#BUILT_LIST}"
   BUILT=$BUILT_LIST[1]
   PKG=$PKGS/${BUILT:t}
 
   # An older pkgs/ file is kept as .conda.~N~ by mv --backup=numbered
   cp $BUILT $PKG.new
   mv --backup=numbered $PKG.new $PKG
-  msg "$FLAVOR: copied to $PKG"
+  msg "$PKG: copied to $PKG"
 
   # Timing for this package, next to it in pkgs/
   # An older .time file is kept as .time.~N~ by mv --backup=numbered
   TIME_FILE=${PKG%.conda}.time
-  write-stats > $TIME_FILE.new
+  print-stats > $TIME_FILE.new
   mv --backup=numbered $TIME_FILE.new $TIME_FILE
-  msg "$FLAVOR: timing in $TIME_FILE"
+  msg "$PKG: timing in $TIME_FILE"
 done
 
 msg "DONE: py$V"

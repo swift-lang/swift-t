@@ -46,6 +46,24 @@ s@SWIFT_T_PREFIX=.*@SWIFT_T_PREFIX=$PREFIX/swift-t@
 # host: section, so $PREFIX/bin/python exists at build and Conda relocates it.
 s@ENABLE_PYTHON=0@ENABLE_PYTHON=1@
 s@.*PYTHON_EXE.*@PYTHON_EXE="$PREFIX/bin/python"@
+
+# RELOCATION: pin CC (mpicc) and JAVA_HOME to the host $PREFIX, for
+# the same reason as LAUNCHER/TCLSH/PYTHON_EXE above.  mpich and
+# openjdk are in both build: and host:, and the build env is first
+# on PATH, so without this the build bakes _build_env paths into the
+# installed config scripts:
+#   turbine-config.sh        USE_CC      configure: which $CC
+#   turbine-build-config.sh  TURBINE_CC  same value
+#   stc-config.sh            USE_JAVA    build-stc.sh: JAVA_HOME
+# Conda relocates $PREFIX paths at install time but never _build_env
+# paths, and the build env does not exist after install.  mpich-mpicc
+# and openjdk are also in run:, so both targets exist in the install
+# env.  STC still searches for Java at run time when CONDA_BUILD=1;
+# this makes its fallback path correct.  The template line is
+# "export CC=mpicc"; JAVA_HOME is only a commented example there.
+# Problem seen in an installed test env: 2026-12-11
+s@^export CC=mpicc@export CC=$PREFIX/bin/mpicc@
+s@^# export JAVA_HOME=.*@export JAVA_HOME=$PREFIX/lib/jvm@
 s@PARALLELISM=.*@PARALLELISM=4@
 s@ENABLE_CONDA_LINUX=.*@ENABLE_CONDA_LINUX="$ENABLE_CONDA_LINUX"@
 m4_ifelse(m4_getenv(ENABLE_R),`1',`m4_include(settings-R.sed)')

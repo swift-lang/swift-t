@@ -98,9 +98,14 @@ msg "TARGETS:     ${TARGETS[*]}"
 msg "START" ${(%)DATE_FMT_S}
 T0=$SECONDS
 
+PS4='+ '
+
 cd $DEV_CONDA
 set +e
-make -f build-all.mk -j $PARALLELISM -k $TARGETS
+(
+  set -x
+  make -f build-all.mk -j $PARALLELISM -k $TARGETS
+)
 RC=$?
 set -e
 

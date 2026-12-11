@@ -197,6 +197,20 @@ which  aclocal # 2>&1
   log "BUILD SWIFT-T STOP:  $( date '+%Y-%m-%d %H:%M:%S' )"
 } | tee $RECIPE_DIR/build-swift-t.log
 
+# RELOCATION check: Conda relocates $PREFIX paths at install time but
+# never $BUILD_PREFIX paths, and the build env does not exist after
+# install.  Fail here rather than ship config scripts that point at
+# it.  See the RELOCATION note in settings.sed: 2026-12-11
+BAD_CONFIG=$( grep -F -l "$BUILD_PREFIX" \
+                $PREFIX/swift-t/turbine/scripts/*-config.sh \
+                $PREFIX/swift-t/stc/etc/*-config.sh || true )
+if [[ -n $BAD_CONFIG ]]
+then
+  grep -F -n "$BUILD_PREFIX" $BAD_CONFIG
+  abort "build env paths in installed config scripts:" $BAD_CONFIG
+fi
+log "relocation check: config scripts are free of build env paths"
+
 # Setup symlinks for utilities
 
 ### BIN ###
