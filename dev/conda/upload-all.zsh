@@ -9,9 +9,10 @@ set -eu
 #
 # Before running, log in once with:  anaconda login
 #
-# Usage: upload-all.zsh [-n] [-y]
+# Usage: upload-all.zsh [-n] [-y] [-f]
 #   -n  dry run: list the packages, upload nothing
 #   -y  upload without the confirmation prompt
+#   -f  force: replace packages that already exist on Anaconda (upload.sh -f)
 
 DEV_CONDA=${0:A:h}
 TOP=${DEV_CONDA:h:h:h}
@@ -20,7 +21,7 @@ PKGS=$TOP/pkgs
 TURBINE_TOP=${DEV_CONDA:h:h}/turbine
 source $TURBINE_TOP/code/scripts/helpers.zsh
 
-zparseopts -D -E -F n=DRY y=YES
+zparseopts -D -E -F n=DRY y=YES f=FORCE
 
 msg()
 {
@@ -65,7 +66,7 @@ do
   msg "uploading ${P:t} via upload.sh"
   # upload.sh asks CONFIRM once per file; upload-all already asked, so
   # answer with a blank line.  No -f: upload.sh fails if the package exists.
-  $UPLOAD -y $P
+  $UPLOAD -y ${FORCE:+-f} $P
 done
 
 msg "UPLOADED PACKAGES:" ${#FILES}
