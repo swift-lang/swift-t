@@ -32,7 +32,11 @@
 # 0 under set -e (no pipefail in this bash script, so only the last
 # stage's status counts): 2026-10-13
 s@.*LAUNCHER=.*@LAUNCHER=$PREFIX/bin/mpiexec@
-s@.*TCLSH=.*@m4_getenv(USE_TCLSH)@
+s@.*TCLSH=.*@m4_getenv(USE_TCLSH)\nTCL_INSTALL=$PREFIX/lib@
+# RELOCATION: point configure at the host Tcl (tclConfig.sh in $PREFIX/lib).
+# Without this, configure takes TCL_PREFIX and TCL_LIB_SPEC from the build
+# environment's tclConfig.sh, and the installed config scripts then refer to
+# $BUILD_PREFIX.  build-turbine.sh passes TCL_INSTALL as --with-tcl.
 
 s@SWIFT_T_PREFIX=.*@SWIFT_T_PREFIX=$PREFIX/swift-t@
 
