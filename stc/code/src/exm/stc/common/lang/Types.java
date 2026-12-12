@@ -2637,6 +2637,32 @@ public class Types {
     return isVal(PrimType.BLOB, t);
   }
 
+  /**
+   * Does a local array, bag or struct hold blobs, which are local
+   * memory that must be freed?  Must agree with
+   * TurbineTypes.freeBlobsTypeInfo()
+   * @param t type of a local variable, unpacked if it is a container
+   * @return true if there are blobs nested inside, false if t is
+   *         itself a blob or has none
+   */
+  public static boolean holdsLocalBlobs(Typed t) {
+    if (isContainerLocal(t)) {
+      // Members are blobs only once unpacked
+      Type elem = containerElemType(t);
+      return isBlobVal(elem) || holdsLocalBlobs(elem);
+    } else if (isStructLocal(t)) {
+      // A blob field is stored inline in the struct, so the local
+      // value is the blob even if the field is declared as a future
+      for (StructField f: ((StructType)t.type().getImplType()).fields()) {
+        if (isBlobVal(f.type()) || isBlob(f.type()) ||
+            holdsLocalBlobs(f.type())) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   public static boolean isBlobRef(Typed t) {
     return isRef(PrimType.BLOB, t);
   }
