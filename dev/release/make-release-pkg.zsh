@@ -307,7 +307,7 @@ mkdir -p ${TARGET}
 pushd ${TOP}/dev/m4
 export_copy *.m4
 popd
-if (( ${#V} )) printf "OK\n\n"
+print "OK\n"
 
 # Make timestamp
 P="%~"
