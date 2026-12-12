@@ -16,7 +16,19 @@ set -eu
 #
 #   xargs -P 5 -n 1 zsh build-1.zsh < jobs.txt
 #
-# Usage: gen-build.zsh
+# Usage: gen-build.zsh [-b N]
+#   -b N   conda BUILD_NUMBER to check in pkgs/ (default: 0, or
+#          $BUILD_NUMBER).  Same option as build-all.zsh.
+
+zparseopts -D -E -F b:=B
+if (( ${#B} )) {
+  if [[ ${B[2]} != <-> ]] {
+    print "gen-build.zsh: -b needs N >= 0, got ${B[2]}"
+    exit 1
+  }
+  export BUILD_NUMBER=${B[2]}
+}
+BUILD_NUMBER=${BUILD_NUMBER:-0}
 
 DEV_CONDA=${0:A:h}
 THIS=${DEV_CONDA:h:h:h}                 # the user workspace
@@ -100,7 +112,7 @@ do
   for F in swift-t swift-t-r
   do
     # conda-build adds a hash to the Python tag: py311h3fd9d12_0
-    EXISTING=( $PKGS/$F-$SWIFT_VERSION-py${V}*_0.conda(N) )
+    EXISTING=( $PKGS/$F-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
     if (( ! ${#EXISTING} )) NEED=1
   done
   if [[ $STATUS != "ready" ]] {

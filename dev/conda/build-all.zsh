@@ -8,11 +8,12 @@ set -eu
 # Timing for each build is in /tmp/$USER/claude/build-logs/timing.log.
 #
 # Usage:
-#   build-all.zsh -p PLATFORM [-f] [-j N] [TARGET ...]
+#   build-all.zsh -p PLATFORM [-f] [-j N] [-b N] [TARGET ...]
 #     -p PLATFORM  conda platform to build, e.g. linux-64 (required)
 #     -f           force: rebuild packages that are already in pkgs/
 #                  (old packages are kept as .conda.~N~)
 #     -j N         number of parallel builds (default: 5, or $PARALLELISM)
+#     -b N         conda BUILD_NUMBER (default: 0, or $BUILD_NUMBER)
 #     TARGET       make target, e.g. pkgs-312.  Default: all
 #
 # Examples:
@@ -31,7 +32,7 @@ source $TURBINE_TOP/code/scripts/helpers.zsh
 help()
 {
   cat <<'END'
-usage: build-all.zsh -p PLATFORM [-f] [-j N] [TARGET ...]
+usage: build-all.zsh -p PLATFORM [-f] [-j N] [-b N] [TARGET ...]
        build-all.zsh timing
        build-all.zsh -h
 
@@ -47,6 +48,8 @@ options:
             as .time.~N~)
   -j N      number of versions to build in parallel (default: 5,
             or $PARALLELISM)
+  -b N      conda BUILD_NUMBER for the packages (default: 0, or
+            $BUILD_NUMBER).  Package names end in _N.conda.
   -h        show this help and exit
 
 targets:
@@ -65,9 +68,14 @@ END
   exit 0
 }
 
-zparseopts -D -E -F h=HELP j:=J f=F p:=P
+zparseopts -D -E -F h=HELP j:=J f=F p:=P b:=B
 if (( ${#HELP} )) help
 if (( ${#J} )) PARALLELISM=${J[2]}
+# build-1.zsh reads BUILD_NUMBER from the environment
+if (( ${#B} )) {
+  if [[ ${B[2]} != <-> ]] abort "build-all.zsh: -b needs N >= 0, got ${B[2]}"
+  export BUILD_NUMBER=${B[2]}
+}
 # build-1.zsh reads FORCE from the environment
 if (( ${#F} )) export FORCE=1
 # build-1.zsh and the make rules read PLATFORM from the environment
