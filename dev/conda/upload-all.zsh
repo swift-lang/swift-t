@@ -68,4 +68,4 @@ do
   $UPLOAD -y $P
 done
 
-msg "UPLOADED PACKAGES:" ${#FILES}"
+msg "UPLOADED PACKAGES:" ${#FILES}
