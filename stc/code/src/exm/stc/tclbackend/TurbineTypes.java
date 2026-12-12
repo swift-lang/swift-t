@@ -370,6 +370,55 @@ public class TurbineTypes {
     return recursiveTypeList(dst, false, true, true, false);
   }
 
+  /**
+   * Describe where blobs sit inside a local value, for
+   * turbine::free_local_blobs_rec
+   * @param val a local (unpacked) variable
+   * @return descriptor, or null if the value holds no blobs.
+   *         Grammar: blob | array DESC | bag DESC |
+   *                  struct { FIELD DESC ... }
+   */
+  public static Expression freeBlobsTypeInfo(Typed val) {
+    return freeBlobsDesc(val.type(), false);
+  }
+
+  /**
+   * @param inStruct true if type is a struct field: a blob field
+   *        is stored inline in the struct, so its local value is the
+   *        blob itself even if the field is declared as a future.
+   *        Container members are only blobs once unpacked.
+   */
+  private static Expression freeBlobsDesc(Type type, boolean inStruct) {
+    if (Types.isBlobVal(type) || (inStruct && Types.isBlob(type))) {
+      return new TclString("blob", true);
+    } else if (Types.isContainerLocal(type)) {
+      Expression elem = freeBlobsDesc(Types.containerElemType(type),
+                                      false);
+      if (elem == null) {
+        return null;
+      }
+      String kind = Types.isArrayLocal(type) ? "array" : "bag";
+      return new TclList(new TclString(kind, true), elem);
+    } else if (Types.isStructLocal(type)) {
+      StructType st = (StructType)type.getImplType();
+      List<Expression> fields = new ArrayList<Expression>();
+      for (StructField f: st.fields()) {
+        Expression desc = freeBlobsDesc(f.type(), true);
+        if (desc != null) {
+          fields.add(new TclString(f.name(), true));
+          fields.add(desc);
+        }
+      }
+      if (fields.isEmpty()) {
+        return null;
+      }
+      return new TclList(new TclString("struct", true),
+                         new TclList(fields));
+    }
+    // Futures and references are ids, not memory we own
+    return null;
+  }
+
   public static List<Expression> xptPackType(Arg val) {
     if (Types.isContainerLocal(val) ||
         Types.isStructLocal(val)) {

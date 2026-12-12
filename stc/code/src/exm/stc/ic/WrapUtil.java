@@ -479,7 +479,10 @@ public class WrapUtil {
   }
 
   private static void cleanupLocalOutputVar(Block block, Var outFut, Var outVal) {
-    if (Types.isBlobVal(outVal)) {
+    if (Types.isBlobVal(outVal) || Types.holdsLocalBlobs(outVal)) {
+      // Free the blob, or the blobs inside a local array, bag or struct.
+      // This happens after the value has been stored in a future,
+      // which copies the blob data.
       block.addCleanup(outVal, TurbineOp.freeBlob(outVal));
     } else if (Types.isFileVal(outVal)) {
       // Cleanup temporary file (if created) if not copied to file future

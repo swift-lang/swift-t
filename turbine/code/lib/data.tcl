@@ -453,6 +453,42 @@ namespace eval turbine {
       adlb::local_blob_free $blob
     }
 
+    # Free all blobs inside a local array, bag or struct,
+    # e.g. the output of a leaf function that returns blobs in a struct
+    # value: the local value
+    # desc: where the blobs are, written by STC as
+    #       blob | array DESC | bag DESC | struct { FIELD DESC ... }
+    proc free_local_blobs_rec { value desc } {
+      switch [ lindex $desc 0 ] {
+        blob {
+          free_local_blob $value
+        }
+        array {
+          set elem_desc [ lindex $desc 1 ]
+          dict for { key elem } $value {
+            free_local_blobs_rec $elem $elem_desc
+          }
+        }
+        bag {
+          set elem_desc [ lindex $desc 1 ]
+          foreach elem $value {
+            free_local_blobs_rec $elem $elem_desc
+          }
+        }
+        struct {
+          foreach { field field_desc } [ lindex $desc 1 ] {
+            # A field may be unset
+            if { [ dict exists $value $field ] } {
+              free_local_blobs_rec [ dict get $value $field ] $field_desc
+            }
+          }
+        }
+        default {
+          error "free_local_blobs_rec: bad descriptor: $desc"
+        }
+      }
+    }
+
     proc retrieve_blob_string { id {decrref 0} } {
         if { $decrref } {
           set blob [ adlb::retrieve_decr $id $decrref blob ]

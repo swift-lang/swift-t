@@ -881,8 +881,14 @@ public class TurbineGenerator implements CompilerBackend {
 
   @Override
   public void freeBlob(Var blobVal) {
-    assert(Types.isBlobVal(blobVal));
-    pointAdd(Turbine.freeLocalBlob(varToExpr(blobVal)));
+    if (Types.isBlobVal(blobVal)) {
+      pointAdd(Turbine.freeLocalBlob(varToExpr(blobVal)));
+    } else {
+      // Local array, bag or struct with blobs inside
+      Expression desc = TurbineTypes.freeBlobsTypeInfo(blobVal);
+      assert(desc != null) : "no blobs to free in " + blobVal;
+      pointAdd(Turbine.freeLocalBlobsRec(varToExpr(blobVal), desc));
+    }
   }
 
   @Override

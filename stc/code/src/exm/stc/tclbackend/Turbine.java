@@ -210,6 +210,8 @@ class Turbine {
   private static final Token WRITE_REFCOUNT_DECR =
           adlbFn("write_refcount_decr");
   private static final Token FREE_LOCAL_BLOB = turbFn("free_local_blob");
+  private static final Token FREE_LOCAL_BLOBS_REC =
+                                  turbFn("free_local_blobs_rec");
 
   // Files
   private static final Token RETRIEVE_FILE = turbFn("retrieve_file");
@@ -439,6 +441,15 @@ class Turbine {
 
   public static Command freeLocalBlob(Value var) {
     return new Command(FREE_LOCAL_BLOB, var);
+  }
+
+  /**
+   * Free all blobs inside a local array, bag or struct
+   * @param desc where the blobs are: see
+   *        TurbineTypes.freeBlobsTypeInfo()
+   */
+  public static Command freeLocalBlobsRec(Value var, Expression desc) {
+    return new Command(FREE_LOCAL_BLOBS_REC, var, desc);
   }
 
   public static Command blobSet(Value target, Expression src) {

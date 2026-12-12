@@ -8,7 +8,8 @@ A["k2"] = "v2";
 A["k3"] = "v3";
 A["xy"] = "vxy";
 
-route (string t, A, string B[string]) {
+route (string t, A, string B[string])
+{
   case "k1":
     trace("k1a:", t, A[t]);
     trace("k1b:", t, A[t] + "b");
