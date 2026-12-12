@@ -21,8 +21,11 @@ set -eu
 #   test-all.zsh -p osx-arm64 -j 1 pkgs-311    # Python 3.11 only, both flavors
 
 DEV_CONDA=${0:A:h}
+TURBINE_TOP=${DEV_CONDA:h:h}/turbine
 TOP=${DEV_CONDA:h:h:h}
 PARALLELISM=${PARALLELISM:-5}
+
+source $TURBINE_TOP/code/scripts/helpers.zsh
 
 help()
 {
@@ -58,17 +61,14 @@ END
 zparseopts -D -E -F h=HELP j:=J b:=B p:=P
 if (( ${#HELP} )) help
 if (( ${#P} )) export PLATFORM=${P[2]}
-if [[ ${PLATFORM:-} == "" ]] {
-  print "test-all.zsh: Provide -p PLATFORM (e.g. -p osx-arm64)" >&2
-  exit 1
-}
+if [[ ${PLATFORM:-} == "" ]] \
+  abort "test-all.zsh: Provide -p PLATFORM (e.g. -p osx-arm64)"
+
 if (( ${#J} )) PARALLELISM=${J[2]}
 # test-1.zsh reads BUILD_NUMBER from the environment
 if (( ${#B} )) {
-  if [[ ${B[2]} != <-> ]] {
-    print "test-all.zsh: -b needs N >= 0, got ${B[2]}"
-    exit 1
-  }
+  if [[ ${B[2]} != <-> ]] \
+    abort "test-all.zsh: -b needs N >= 0, got ${B[2]}"
   export BUILD_NUMBER=${B[2]}
 }
 
@@ -76,14 +76,15 @@ TARGETS=( ${@:-all} )
 
 msg()
 {
-  print "test-all.zsh:" ${*}
+  print ${(%)DATE_FMT_S} "test-all.zsh:" ${*}
 }
 
-msg "PLATFORM: $PLATFORM"
-msg "PARALLELISM: $PARALLELISM"
+msg "PLATFORM:     $PLATFORM"
+msg "PARALLELISM:  $PARALLELISM"
 msg "BUILD_NUMBER: ${BUILD_NUMBER:-0}"
-msg "TARGETS: ${TARGETS[*]}"
-msg "START" $(date '+%Y-%m-%d %H:%M:%S')
+msg "TARGETS:      ${TARGETS[*]}"
+msg "START         ${(%)DATE_FMT_S}"
+
 T0=$SECONDS
 
 cd $DEV_CONDA
@@ -92,11 +93,18 @@ make -f test-all.mk -j $PARALLELISM -k $TARGETS
 RC=$?
 set -e
 
-msg "STOP " $(date '+%Y-%m-%d %H:%M:%S') "make exit=$RC  elapsed=$[ SECONDS - T0 ]s"
+T1=$SECONDS
+printf -v DURATION "%i" $[ T1 - T0 ]
+msg "STOP " ${(%)DATE_FMT_S} "make exit=$RC  elapsed=${DURATION}s"
 print
 msg "Results (pkgs/*.result):"
 for R in $TOP/pkgs/*.result(N)
 do
   print "  ${R:t}: $(grep '^# result' $R)"
 done
+if (( RC )) {
+  msg "ERROR RC=$RC"
+} else {
+  msg "SUCCESS"
+}
 exit $RC

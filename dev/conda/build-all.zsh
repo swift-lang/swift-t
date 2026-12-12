@@ -96,7 +96,7 @@ if [[ ${TARGETS} == timing ]] {
 
 msg()
 {
-  print "build-all.zsh:" ${*}
+  print ${(%)DATE_FMT_S} "build-all.zsh:" ${*}
 }
 
 msg "PLATFORM:    $PLATFORM"
@@ -118,8 +118,14 @@ RC=$?
 set -e
 
 T1=$SECONDS
-msg "STOP " ${(%)DATE_FMT_S}  "make exit=$RC  elapsed=$[ T1 - T0 ]s"
+printf -v DURATION "%i" $[ T1 - T0 ]
+msg "STOP " ${(%)DATE_FMT_S}  "make exit=$RC  elapsed=${DURATION}s"
 print
 msg "Timing (from $LOGS/timing.log):"
 cat $LOGS/timing.log 2>/dev/null || print "  (none)"
+if (( RC )) {
+  msg "ERROR RC=$RC"
+} else {
+  msg "SUCCESS"
+}
 exit $RC

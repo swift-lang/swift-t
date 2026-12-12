@@ -23,30 +23,28 @@ set -eu
 # Each run makes a new env: the old one is removed first.
 
 DEV_CONDA=${0:A:h}
+TURBINE_TOP=${DEV_CONDA:h:h}/turbine
 TOP=${DEV_CONDA:h:h:h}
 PKGS=$TOP/pkgs
 MINI=/tmp/$USER/claude/Miniconda
 TESTS=/tmp/$USER/claude/test
 BUILD_NUMBER=${BUILD_NUMBER:-0}
 
+source $TURBINE_TOP/code/scripts/helpers.zsh
+
 # Like build-1.zsh: the platform comes from the environment
-if [[ ${PLATFORM:-} == "" ]] {
-  print "test-1: PLATFORM not set; use test-all.zsh -p PLATFORM" >&2
-  exit 1
-}
+if [[ ${PLATFORM:-} == "" ]] \
+  abort "test-1: PLATFORM not set; use test-all.zsh -p PLATFORM"
 
 SWIFT_VERSION=$(grep '^SWIFT_T_VERSION=' \
                 $TOP/311/dev/get-versions.sh | cut -d= -f2)
 
 msg()
 {
-  print "test-1: ${*}"
+  print ${(%)DATE_FMT_S} "test-1: ${*}"
 }
 
-if (( ${#*} < 1 )) {
-  print "usage: test-1.zsh VERSION [FLAVOR ...]"
-  exit 1
-}
+if (( ${#*} < 1 )) abort "usage: test-1.zsh VERSION [FLAVOR ...]"
 V=$1
 shift
 if (( ${#*} == 0 )) {
@@ -55,23 +53,22 @@ if (( ${#*} == 0 )) {
   FLAVORS=( "$@" )
 }
 
-# The base conda for this Python version (also used for 315)
+# The base conda for this Python version
 CONDA=$MINI/$V-B/bin/conda
-if [[ ! -x $CONDA ]] {
-  msg "no conda for Python $V at $CONDA"
-  exit 1
-}
+if [[ ! -x $CONDA ]] abort "no conda for Python $V at $CONDA"
 
 # Test one flavor; return 0 for PASS, 1 for FAIL
 test_flavor()
 {
   local FLAVOR=$1
-  # osx-arm64 names have no hash (py311_0); linux-64 names do (py311h3fd9d12_0)
-  local FILES
+  # osx-arm64 names have no hash (py311_0);
+  # linux-64  names do (py311h3fd9d12_0)
+  local TOKEN=$FLAVOR-$SWIFT_VERSION-py${V} FILES
+
   if [[ $PLATFORM == osx-arm64 ]] {
-    FILES=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda(N) )
+    FILES=( $PKGS/${TOKEN}_${BUILD_NUMBER}.conda(N) )
   } else {
-    FILES=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}*h*_${BUILD_NUMBER}.conda(N) )
+    FILES=( $PKGS/${TOKEN}*h*_${BUILD_NUMBER}.conda(N) )
   }
   if (( ${#FILES} != 1 )) {
     msg "$FLAVOR: expected one package in pkgs/, found ${#FILES}"
@@ -104,7 +101,10 @@ test_flavor()
       -c file://$T/channel -c conda-forge $EXTRA \
       "$FLAVOR=$SWIFT_VERSION=$SPEC_BUILD" >> $LOG 2>&1 || OK=0
   }
-  if (( ! OK )) msg "$NAME: env setup failed, see $LOG"
+  if (( ! OK )) {
+    msg "$NAME: env setup failed, see $LOG"
+    return 1
+  }
 
   # The test programs live in dev/conda/tests
   cp $DEV_CONDA/tests/test-*.swift $T/tests/
@@ -135,15 +135,14 @@ test_flavor()
   if (( ! OK )) STATUS=FAIL
   run_test hello test-hello.swift "hello from swift-t"
   run_test python test-py.swift "python: 4"
-  if [[ $FLAVOR == swift-t-r ]] {
+  if [[ $FLAVOR == swift-t-r ]] \
     run_test R test-r.swift "R: 4"
-  }
 
   {
     print "# $NAME"
-    print "# date: $(date '+%Y-%m-%d %H:%M:%S')"
-    print "# env: $ENV"
-    print "# result: $STATUS"
+    print "# DATE:   $(date '+%Y-%m-%d %H:%M:%S')"
+    print "# ENV:    $ENV"
+    print "# RESULT: $STATUS"
     print -l $RESULTS
     print
     print "== setup log (tail)"
@@ -160,11 +159,18 @@ test_flavor()
   [[ $STATUS == PASS ]]
 }
 
-ALLOK=1
+EXIT_CODE=0
 for FLAVOR in $FLAVORS
 do
-  test_flavor $FLAVOR || ALLOK=0
+  if ! test_flavor $FLAVOR
+  then
+    EXIT_CODE=1
+  fi
 done
 
-(( ALLOK )) && exit 0
-exit 1
+if (( EXIT_CODE )) {
+  msg "ERROR EXIT_CODE=$EXIT_CODE"
+} else {
+  msg "SUCCESS"
+}
+exit $EXIT_CODE
