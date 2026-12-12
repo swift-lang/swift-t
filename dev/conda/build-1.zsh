@@ -44,7 +44,7 @@ if [[ ${PLATFORM:-} == "" ]] \
 
 msg()
 {
-  print "build-1:" ${*}
+  print ${(%)DATE_FMT_S} "build-1:" ${*}
 }
 
 timing()
