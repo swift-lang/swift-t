@@ -8,15 +8,17 @@ set -eu
 # conda env.  Each package's summary goes to pkgs/PACKAGE.result.
 #
 # Usage:
-#   test-all.zsh [-j N] [-b N] [TARGET ...]
+#   test-all.zsh -p PLATFORM [-j N] [-b N] [TARGET ...]
+#     -p PLATFORM  conda platform of the packages, e.g. osx-arm64 or
+#                  linux-64 (required)
 #     -j N     number of versions to test in parallel
 #              (default: 5, or $PARALLELISM)
 #     -b N     conda BUILD_NUMBER of the packages (default: 0)
 #     TARGET   make target, e.g. pkgs-312.  Default: all
 #
 # Examples:
-#   test-all.zsh                   # all versions, 5 at a time
-#   test-all.zsh -j 1 pkgs-311     # Python 3.11 only, both flavors
+#   test-all.zsh -p osx-arm64                  # all versions, 5 at a time
+#   test-all.zsh -p osx-arm64 -j 1 pkgs-311    # Python 3.11 only, both flavors
 
 DEV_CONDA=${0:A:h}
 TOP=${DEV_CONDA:h:h:h}
@@ -25,7 +27,7 @@ PARALLELISM=${PARALLELISM:-5}
 help()
 {
   cat <<'END'
-usage: test-all.zsh [-j N] [-b N] [TARGET ...]
+usage: test-all.zsh -p PLATFORM [-j N] [-b N] [TARGET ...]
        test-all.zsh -h
 
 Test the swift-t Anaconda packages in pkgs/ for every Python version
@@ -34,6 +36,8 @@ minimal Swift/T programs: hello, python() and (swift-t-r) R().
 Results: pkgs/PACKAGE.result.
 
 options:
+  -p PLATFORM  conda platform of the packages, e.g. osx-arm64 or
+            linux-64 (required)
   -j N      number of versions to test in parallel (default: 5,
             or $PARALLELISM)
   -b N      conda BUILD_NUMBER of the packages (default: 0, or
@@ -45,14 +49,19 @@ targets:
             Default: all
 
 examples:
-  test-all.zsh                   test everything
-  test-all.zsh -j 1 pkgs-311     Python 3.11 only, both flavors
+  test-all.zsh -p osx-arm64                  test everything
+  test-all.zsh -p osx-arm64 -j 1 pkgs-311    Python 3.11 only, both flavors
 END
   exit 0
 }
 
-zparseopts -D -E -F h=HELP j:=J b:=B
+zparseopts -D -E -F h=HELP j:=J b:=B p:=P
 if (( ${#HELP} )) help
+if (( ${#P} )) export PLATFORM=${P[2]}
+if [[ ${PLATFORM:-} == "" ]] {
+  print "test-all.zsh: Provide -p PLATFORM (e.g. -p osx-arm64)" >&2
+  exit 1
+}
 if (( ${#J} )) PARALLELISM=${J[2]}
 # test-1.zsh reads BUILD_NUMBER from the environment
 if (( ${#B} )) {
@@ -70,6 +79,7 @@ msg()
   print "test-all.zsh:" ${*}
 }
 
+msg "PLATFORM: $PLATFORM"
 msg "PARALLELISM: $PARALLELISM"
 msg "BUILD_NUMBER: ${BUILD_NUMBER:-0}"
 msg "TARGETS: ${TARGETS[*]}"

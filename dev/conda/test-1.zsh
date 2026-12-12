@@ -15,6 +15,8 @@ set -eu
 #   FLAVOR   swift-t, swift-t-r.  Default: both
 #
 # Environment:
+#   PLATFORM      conda platform of the packages, e.g. osx-arm64 or
+#                 linux-64 (required; test-all.zsh -p sets it)
 #   BUILD_NUMBER  package build number (default 0)
 #
 # Test envs and logs stay under /tmp/$USER/claude/test/PACKAGE/.
@@ -26,6 +28,12 @@ PKGS=$TOP/pkgs
 MINI=/tmp/$USER/claude/Miniconda
 TESTS=/tmp/$USER/claude/test
 BUILD_NUMBER=${BUILD_NUMBER:-0}
+
+# Like build-1.zsh: the platform comes from the environment
+if [[ ${PLATFORM:-} == "" ]] {
+  print "test-1: PLATFORM not set; use test-all.zsh -p PLATFORM" >&2
+  exit 1
+}
 
 SWIFT_VERSION=$(grep '^SWIFT_T_VERSION=' \
                 $TOP/311/dev/get-versions.sh | cut -d= -f2)
@@ -58,7 +66,13 @@ if [[ ! -x $CONDA ]] {
 test_flavor()
 {
   local FLAVOR=$1
-  local FILES=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}*_${BUILD_NUMBER}.conda(N) )
+  # osx-arm64 names have no hash (py311_0); linux-64 names do (py311h3fd9d12_0)
+  local FILES
+  if [[ $PLATFORM == osx-arm64 ]] {
+    FILES=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}_${BUILD_NUMBER}.conda(N) )
+  } else {
+    FILES=( $PKGS/$FLAVOR-$SWIFT_VERSION-py${V}*h*_${BUILD_NUMBER}.conda(N) )
+  }
   if (( ${#FILES} != 1 )) {
     msg "$FLAVOR: expected one package in pkgs/, found ${#FILES}"
     return 1
@@ -76,12 +90,18 @@ test_flavor()
 
   msg "$NAME: fresh test env in $ENV"
   rm -rf $T
-  mkdir -p $T/channel/linux-64 $T/tests $T/work
-  cp $PKG $T/channel/linux-64/
+  mkdir -p $T/channel/$PLATFORM $T/tests $T/work
+  cp $PKG $T/channel/$PLATFORM/
   $CONDA index $T/channel > $LOG 2>&1 || OK=0
   if (( OK )) {
+    # osx-arm64 swift-t-r needs emews-r, which is only in the swift-t channel
+    # (same as conda-build.sh)
+    local EXTRA=()
+    if [[ $FLAVOR == swift-t-r && $PLATFORM == osx-arm64 ]] {
+      EXTRA=( -c swift-t )
+    }
     $CONDA create -y -q -p $ENV --override-channels \
-      -c file://$T/channel -c conda-forge \
+      -c file://$T/channel -c conda-forge $EXTRA \
       "$FLAVOR=$SWIFT_VERSION=$SPEC_BUILD" >> $LOG 2>&1 || OK=0
   }
   if (( ! OK )) msg "$NAME: env setup failed, see $LOG"
