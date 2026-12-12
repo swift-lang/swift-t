@@ -88,7 +88,8 @@ namespace eval sudoku {
 
             # Set the blob
             set board_blob [ adlb::string2blob $board ]
-            # TODO: free blob?
+            # Do not free the blob here: it is returned to STC in the
+            # output, and STC frees it after storing the output
 
             set struct [ dict create "board" $board_blob "filledSquares" $filled ]
             dict append output $i $struct
