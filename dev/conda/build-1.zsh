@@ -110,16 +110,6 @@ install-python()
             "python=3.15"
   }
 
-  # conda-forge python 3.15 does not pull in the shared libpython; the
-  # swift-t link needs libpython3.15.so in this environment's lib/
-  if [[ $V == 315 && ! -e $PREFIX/lib/libpython3.15.so ]] {
-    msg "py$V: installing libpython into $PREFIX"
-    do-step $BASE/bin/conda install -y -p $PREFIX -c conda-forge \
-            libpython
-  }
-  if [[ $V == 315 && ! -e $PREFIX/lib/libpython3.15.so ]] \
-    abort "build-1: py$V: libpython3.15.so still missing in $PREFIX/lib"
-
   if [[ ! -x $PREFIX/bin/conda-build || ! -x $PREFIX/bin/anaconda ]] {
     msg "py$V: installing conda-build and anaconda-client"
     local CHANNEL=()
