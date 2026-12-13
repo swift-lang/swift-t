@@ -4,7 +4,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
 <meta http-equiv="Content-Type" content="application/xhtml+xml; charset=UTF-8" />
-<meta name="generator" content="AsciiDoc 10.2.0" />
+<meta name="generator" content="AsciiDoc 10.2.1" />
 <title>Swift/T Guide</title>
 <style type="text/css">
 /* Shared CSS for AsciiDoc xhtml11 and html5 backends */
@@ -744,7 +744,7 @@ asciidoc.install(2);
 <body class="article" style="max-width:875px">
 <div id="header">
 <h1>Swift/T Guide</h1>
-<span id="author">v1.6.9, August 2026</span><br />
+<span id="author">v1.7.1, December 2026</span><br />
 <div id="toc">
   <div id="toctitle">Table of Contents</div>
   <noscript><p><b>JavaScript must be enabled in your browser to display the table of contents.</b></p></noscript>
@@ -947,7 +947,7 @@ Obtain the Swift/T source package from the
 </p>
 <div class="listingblock">
 <div class="content">
-<pre><code>$ wget http://swift-lang.github.io/swift-t-downloads/1.6/swift-t-1.6.5.tar.gz</code></pre>
+<pre><code>$ wget http://swift-lang.github.io/swift-t-downloads/1.7/swift-t-1.7.1.tar.gz</code></pre>
 </div></div>
 </li>
 <li>
@@ -956,8 +956,8 @@ Unpack and enter package directory
 </p>
 <div class="listingblock">
 <div class="content">
-<pre><code>$ tar xfz swift-t-1.6.5.tar.gz
-$ cd swift-t-1.6.5</code></pre>
+<pre><code>$ tar xfz swift-t-1.7.1.tar.gz
+$ cd swift-t-1.7.1</code></pre>
 </div></div>
 </li>
 <li>
@@ -1034,23 +1034,23 @@ $ PATH=${PATH}:/path/to/swift-t-install/stc/bin</code></pre>
 <div class="sectionbody">
 <div class="paragraph"><p>Swift code is conventionally written in <code>*.swift</code> files.  Turbine
 code is stored in Tcl files with extension <code>*.tic</code>
-(for Turbine Intermediate Code).
-After writing the Swift program <code>program.swift</code>, run:</p></div>
+(for Turbine Intermediate Code).</p></div>
+<div class="paragraph"><p>After writing the Swift program <code>program.swift</code>, run:</p></div>
 <div class="listingblock">
 <div class="content">
-<pre><code>stc program.swift</code></pre>
+<pre><code>$ stc program.swift</code></pre>
 </div></div>
 <div class="paragraph"><p>This will compile the program to <code>program.tic</code>.  A second, optional
 argument may be given as an alternate output file name.</p></div>
 <div class="paragraph"><p>Then, to run the program, use Turbine:</p></div>
 <div class="listingblock">
 <div class="content">
-<pre><code>turbine -n 4 program.tic</code></pre>
+<pre><code>$ turbine -n 4 program.tic</code></pre>
 </div></div>
 <div class="paragraph"><p>You may compile and run in one step with:</p></div>
 <div class="listingblock">
 <div class="content">
-<pre><code>swift-t -n 4 program.swift</code></pre>
+<pre><code>$ swift-t -n 4 program.swift</code></pre>
 </div></div>
 <div class="paragraph"><p>In this case, <code>program.tic</code> is created in a temporary file and then
 deleted after execution.</p></div>
@@ -1059,11 +1059,13 @@ help.</p></div>
 <div class="paragraph"><p><code>swift-t</code> accepts arguments for both STC and Turbine.  If there is a
 conflict between the <code>stc</code> argument and the <code>turbine</code> argument, <code>stc</code>
 receives the argument.  Use:</p></div>
+<div class="paragraph"><p>+</p></div>
 <div class="listingblock">
 <div class="content">
-<pre><code>swift-t -t &lt;flag&gt;[:&lt;value&gt;]+</code></pre>
+<pre><code>$ swift-t -t &lt;flag&gt;[:&lt;value&gt;]+</code></pre>
 </div></div>
-<div class="paragraph"><p>to pass <code>-&lt;flag&gt; [&lt;value&gt;]</code> to <code>turbine</code></p></div>
+<div class="paragraph"><p>+
+to pass <code>-&lt;flag&gt; [&lt;value&gt;]</code> to <code>turbine</code></p></div>
 <div class="paragraph" id="stc_arguments"><p>STC accepts the following arguments:</p></div>
 <div class="dlist"><dl>
 <dt class="hdlist1">
@@ -1218,9 +1220,10 @@ common use case for this is <code>-f</code>, which is a compiler option flag for
 (analogous to the MPICH flag <code>mpiexec&nbsp;-f</code>).
 For example, to pass a MPICH hosts file
 from <code>swift-t</code> to <code>turbine</code>, use:</p></div>
+<div class="paragraph"><p>+</p></div>
 <div class="listingblock">
 <div class="content">
-<pre><code>swift-t -t f:hosts.txt workflow.swift ...</code></pre>
+<pre><code>$ swift-t -t f:hosts.txt workflow.swift ...</code></pre>
 </div></div>
 </div>
 </div>
@@ -2129,6 +2132,148 @@ printf("b: %i\n", b);</code></pre>
 </div></div>
 <div class="paragraph"><p><strong>Note:</strong> there is no fall-through between cases in switch statements.</p></div>
 </div>
+<div class="sect3">
+<h4 id="route">11.1.3. Route statement</h4>
+<div class="paragraph"><p>The <code>route</code> statement runs code for the keys of a string-keyed array,
+choosing branches by key.  It is available after v1.7.0.</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>string A[string];
+A["k1"] = "v1";
+A["k2"] = "v2";
+A["k3"] = "v3";
+A["xy"] = "vxy";
+
+route (string t, A, string B[string]) {
+  case "k1":
+    trace("k1:", t, A[t]);
+    B["k5"] = t + "b";
+  case "k2":
+    trace("k2:", t);
+  pattern "[kj]+":
+    trace("pattern:", t);
+  match "k*":
+    trace("match:", t);
+  default:
+    trace("default:", t);
+}
+trace(repr(B));</code></pre>
+</div></div>
+<div class="paragraph"><p>The header names the key variable (<code>t</code>, which must be a <code>string</code>),
+the input array (<code>A</code>), and optionally an output variable (<code>B</code>).  In
+each branch, <code>t</code> is the key that the branch matched; use <code>A[t]</code> for
+the value.</p></div>
+<div class="paragraph"><p>Every branch that matches a key runs for that key, in parallel.  In
+the example, <code>k1</code> runs its <code>case</code> branch and both the <code>pattern</code> and
+<code>match</code> branches, while <code>xy</code> runs only <code>default</code>.  There are four
+kinds of branch:</p></div>
+<div class="dlist"><dl>
+<dt class="hdlist1">
+<code>case "<em>key</em>":</code>
+</dt>
+<dd>
+<p>
+Runs when <code><em>key</em></code> is inserted into <code>A</code>, without
+waiting for the rest of <code>A</code>.  If <code>A</code> is closed without <code><em>key</em></code>, the
+branch does not run.
+</p>
+</dd>
+<dt class="hdlist1">
+<code>pattern "<em>regexp</em>":</code>
+</dt>
+<dd>
+<p>
+Runs once for each key that the regular
+expression matches, after <code>A</code> is closed.  The match is partial, as
+with Tcl <code>regexp</code>: <code>[kj]&#43;</code> matches any key containing <code>k</code> or <code>j</code>.
+Add anchors to match a whole key: <code>&#94;[kj]&#43;$</code>.  The syntax is that of
+<a href="https://www.tcl.tk/man/tcl8.6/TclCmd/re_syntax.htm">Tcl regular
+expressions</a>.
+</p>
+</dd>
+<dt class="hdlist1">
+<code>match "<em>glob</em>":</code>
+</dt>
+<dd>
+<p>
+Runs once for each key that the shell-style
+pattern matches, after <code>A</code> is closed.  The pattern must match the
+whole key, as with Tcl <code>string match</code>: <code>&#42;</code> matches any characters,
+<code>?</code> any one character, and <code>[&#8230;]</code> a set of characters.
+</p>
+</dd>
+<dt class="hdlist1">
+<code>default:</code>
+</dt>
+<dd>
+<p>
+Runs once for each key that no other branch matched,
+including <code>case</code> branches, after <code>A</code> is closed.
+</p>
+</dd>
+</dl></div>
+<div class="paragraph"><p>A branch runs until the next branch label or the closing brace.  At
+most one <code>default</code> is allowed, and <code>case</code> labels must be distinct.</p></div>
+<div class="paragraph"><p>The output variable <code>B</code> is declared in the enclosing scope, so it is
+visible after the <code>route</code> statement.  Branches may write to it.  It
+is closed once every branch has run or been skipped, so it cannot be
+closed before <code>A</code> is.  A branch may not write to <code>A</code> itself.</p></div>
+<div class="paragraph"><p>The output may instead be an existing variable, named without a type:</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>string B[string];
+route (string t, A, B) {
+  case "k1":
+    B[t] = A[t] + "!";
+}</code></pre>
+</div></div>
+<div class="paragraph"><p>Branches can write any variable in scope, so naming an existing
+output only documents which variable the branches fill in.  At least
+one branch must use it, so that a misspelled name is reported.</p></div>
+<div class="sect4">
+<h5 id="_chaining_routes">Chaining routes</h5>
+<div class="paragraph"><p>To pass keys through several stages, where each stage&#8217;s output is the
+next stage&#8217;s input, give each stage its own output array and assign
+it whole when the stage is done:</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>string A[int][string];
+A[0]["k1"] = "v1";
+A[0]["k2"] = "v2";
+A[0]["xy"] = "vxy";
+
+// [0:3] is inclusive: stages 0 to 3 write A[1] to A[4]
+foreach i in [0:3]
+{
+  string A0[string] = A[i];
+  string A1[string];
+  route (string t, A0, A1)
+  {
+    pattern "k+":
+      A1[t + "," + i] = A0[t] + ",v" + i;
+  }
+  A[i+1] = A1;
+}
+trace(repr(A[4]));</code></pre>
+</div></div>
+<div class="paragraph"><p>This prints the last stage, in which each key has passed through all
+four stages (the order of the keys may vary):</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>trace: k1,0,1,2,3 v1,v0,v1,v2,v3 k2,0,1,2,3 v2,v0,v1,v2,v3</code></pre>
+</div></div>
+<div class="paragraph"><p>Each <code>A1</code> is closed as soon as its stage&#8217;s branches finish, so the
+next stage can start.  Do not write the next stage directly, as in
+<code>A[i+1][&#8230;] = &#8230;</code> inside a branch: <code>pattern</code>, <code>match</code>, and
+<code>default</code> branches wait for their input to be closed, and <code>A[i]</code>
+cannot be closed while the loop is still writing into <code>A</code>, so the
+program deadlocks.  A recursive function that declares a new output
+array in each call also works.</p></div>
+<div class="paragraph"><p><code>match</code> is only a label inside a <code>route</code> body; it may still be used
+as an ordinary name.  <code>route</code> and <code>pattern</code> are
+<a href="#reserved_words">reserved words</a>.</p></div>
+</div>
+</div>
 </div>
 <div class="sect2">
 <h3 id="_iteration">11.2. Iteration</h3>
@@ -2374,6 +2519,17 @@ closed.  The key type <code>K</code> may be any type, e.g. <code>string[string]<
 </p>
 </dd>
 <dt class="hdlist1">
+<code>route_arrives(A[string], string key) &#8594; boolean</code>
+</dt>
+<dd>
+<p>
+Returns <code>true</code> when <code>A[key]</code> is inserted, or <code>false</code> if <code>A</code> is
+closed without it.  Does not wait for <code>A</code> to be closed if the key is
+inserted.  The <a href="#route">route statement</a> uses this for its <code>case</code>
+branches.  Available after v1.7.0.
+</p>
+</dd>
+<dt class="hdlist1">
 <code>contains(A[], key) &#8594; boolean</code>
 </dt>
 <dd>
@@ -2608,6 +2764,29 @@ Equivalent to the Swift/T plus (<code>+</code>) operator.
 <dd>
 <p>
 Obtain length of string.
+</p>
+</dd>
+<dt class="hdlist1">
+<code>regexp_test(string regexp, string s) &#8594; boolean</code>
+</dt>
+<dd>
+<p>
+Returns <code>true</code> if the regular expression matches any part of <code>s</code>.
+Add anchors (<code>&#94;</code> and <code>$</code>) to match all of <code>s</code>.
+(This function is implemented with the Tcl regular expressions
+<a href="https://www.tcl.tk/man/tcl8.6/TclCmd/re_syntax.htm">documented here</a>.)
+Available after v1.7.0.
+</p>
+</dd>
+<dt class="hdlist1">
+<code>glob_test(string glob, string s) &#8594; boolean</code>
+</dt>
+<dd>
+<p>
+Returns <code>true</code> if the shell-style glob pattern matches all of <code>s</code>:
+<code>&#42;</code> matches any characters, <code>?</code> any one character, and <code>[&#8230;]</code> a
+set of characters.  (Implemented with Tcl <code>string match</code>.)
+Available after v1.7.0.
 </p>
 </dd>
 </dl></div>
@@ -7691,38 +7870,79 @@ names of variables, functions, types, or struct fields:</p></div>
 <pre><code>app       builtin   case      const     deep      default
 else      false     for       foreach   global    if
 import    in        inf       iterate   NaN       pattern
-pragma    stderr    stdin     stdout    switch    true
-type      typedef   until     wait</code></pre>
+pragma    route     stderr    stdin     stdout    switch
+true      type      typedef   until     wait</code></pre>
 </div></div>
-<div class="paragraph"><p><code>pattern</code> is reserved for future use, after v1.7.0.  Programs that
-use it as a name must rename it.</p></div>
+<div class="paragraph"><p><code>pattern</code> and <code>route</code> are reserved after v1.7.0, for the
+<a href="#route">route statement</a>.  Programs that use them as names must
+rename them.</p></div>
 <div class="paragraph"><p>Some words are recognized specially only in particular statements,
 and remain ordinary names everywhere else:
-<a href="#arguments"><code>arguments</code></a>, <a href="#flags"><code>flags</code></a>, and
-<a href="#cmd_usage"><code>description</code></a>.</p></div>
+<a href="#arguments"><code>arguments</code></a>, <a href="#flags"><code>flags</code></a>,
+<a href="#cmd_usage"><code>description</code></a>, and <code>match</code> (a branch label inside a
+<a href="#route"><code>route</code></a> statement).</p></div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_model_exploration_workflows">20. Model exploration workflows</h2>
+<h2 id="editor_support">20. Editor support</h2>
+<div class="sectionbody">
+<div class="paragraph"><p>The Swift/T source tree provides syntax highlighting for Vim and
+Emacs, in <code>stc/code/etc/</code>.  They are not installed with Swift/T: copy
+them from a source package or the
+<a href="https://github.com/swift-lang/swift-t/tree/master/stc/code/etc">GitHub
+repository</a>.</p></div>
+<div class="sect2">
+<h3 id="_vim">20.1. Vim</h3>
+<div class="paragraph"><p>Highlighting for Swift/T files (<code>*.swift</code>).  Copy the files to your
+<code>.vim</code> directory:</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>$ mkdir -p ~/.vim/syntax ~/.vim/ftdetect
+$ cp stc/code/etc/vim/syntax/swift.vim  ~/.vim/syntax
+$ cp stc/code/etc/vim/ftdetect/swift.vim ~/.vim/ftdetect</code></pre>
+</div></div>
+</div>
+<div class="sect2">
+<h3 id="_emacs">20.2. Emacs</h3>
+<div class="paragraph"><p><code>swift-t-mode</code> provides highlighting and indentation, including for
+<code>switch</code> and <code>route</code> branch bodies.  It is named <code>swift-t-mode</code> so
+that it does not clash with <code>swift-mode</code>, the Emacs package for
+Apple&#8217;s Swift language.</p></div>
+<div class="paragraph"><p>Copy <code>stc/code/etc/emacs/swift-t-mode.el</code> to a directory on your
+Emacs load path, then add to your Emacs init file:</p></div>
+<div class="listingblock">
+<div class="content">
+<pre><code>(add-to-list 'load-path "~/.emacs.d/lisp")
+(autoload 'swift-t-mode "swift-t-mode" "Swift/T mode" t)
+(add-to-list 'auto-mode-alist '("\\.swift\\'" . swift-t-mode))</code></pre>
+</div></div>
+<div class="paragraph"><p>If you also edit Apple Swift, leave out the <code>auto-mode-alist</code> line,
+and use <code>M-x swift-t-mode</code> or a first line of
+<code>// -&#42;- mode: swift-t -&#42;-</code> in each Swift/T file.  See <code>stc/code/etc/emacs/README.adoc</code> for more.</p></div>
+</div>
+</div>
+</div>
+<div class="sect1">
+<h2 id="_model_exploration_workflows">21. Model exploration workflows</h2>
 <div class="sectionbody">
 <div class="paragraph"><p>The <a href="http://www.mcs.anl.gov/~emews/tutorial">EMEWS Tutorial</a> covers
 building and running advanced model exploration workflows in Swift/T.</p></div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_developers_guide">21. Developers' guide</h2>
+<h2 id="_developers_guide">22. Developers' guide</h2>
 <div class="sectionbody">
 <div class="paragraph"><p>For more information, see the <a href="dev.html">Developers' Guide</a>.</p></div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="_publications">22. Publications</h2>
+<h2 id="_publications">23. Publications</h2>
 <div class="sectionbody">
 <div class="paragraph"><p>For more information, see the <a href="pubs.html">Swift/T Publications</a>.</p></div>
 </div>
 </div>
 <div class="sect1">
-<h2 id="citing">23. Citing Swift/T</h2>
+<h2 id="citing">24. Citing Swift/T</h2>
 <div class="sectionbody">
 <div class="paragraph"><p>If you are using Swift/T as a computer science reference,
 or in an application study, please cite:</p></div>
@@ -7747,7 +7967,7 @@ Technical Report ANL/DSL-TM-377, 2018.</p></div>
 <div id="footer">
 <div id="footer-text">
 Last updated
- 2026-11-17 13:33:22 CST
+ 2026-12-13 14:09:22 CST
 </div>
 </div>
 
