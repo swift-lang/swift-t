@@ -244,9 +244,11 @@ $ PATH=${PATH}:/path/to/swift-t-install/stc/bin
 Swift code is conventionally written in +\*.swift+ files.  Turbine
 code is stored in Tcl files with extension +*.tic+
 (for Turbine Intermediate Code).
+
 After writing the Swift program +program.swift+, run:
+
 ----
-stc program.swift
+$ stc program.swift
 ----
 
 This will compile the program to +program.tic+.  A second, optional
@@ -255,13 +257,13 @@ argument may be given as an alternate output file name.
 Then, to run the program, use Turbine:
 
 ----
-turbine -n 4 program.tic
+$ turbine -n 4 program.tic
 ----
 
 You may compile and run in one step with:
 
 ----
-swift-t -n 4 program.swift
+$ swift-t -n 4 program.swift
 ----
 
 In this case, +program.tic+ is created in a temporary file and then
@@ -273,9 +275,11 @@ help.
 +swift-t+ accepts arguments for both STC and Turbine.  If there is a
 conflict between the +stc+ argument and the +turbine+ argument, +stc+
 receives the argument.  Use:
++
 ----
-swift-t -t <flag>[:<value>]+
+$ swift-t -t <flag>[:<value>]+
 ----
++
 to pass +-<flag> [<value>]+ to +turbine+
 
 [[stc_arguments]]
@@ -326,8 +330,9 @@ common use case for this is +-f+, which is a compiler option flag for
 (analogous to the MPICH flag +mpiexec&nbsp;-f+).
 For example, to pass a MPICH hosts file
 from +swift-t+ to +turbine+, use:
++
 ----
-swift-t -t f:hosts.txt workflow.swift ...
+$ swift-t -t f:hosts.txt workflow.swift ...
 ----
 
 == Program structure
