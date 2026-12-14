@@ -25,10 +25,12 @@ set rank [ adlb::comm_rank $comm ]
 if { [ llength $argv ] < 2 } {
   if { $rank == 0 } {
     puts "mpi-cp: requires SRC* DEST"
-    flush stdout
+    flush
+    exit 1
+  } else {
+    after 1000
+    exit 1
   }
-  after 1000
-  exit 1
 }
 
 set srcs [ lrange $argv 0 end-1 ]
