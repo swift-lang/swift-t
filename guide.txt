@@ -164,7 +164,7 @@ with Anaconda tools.  Install any needed tools with:
 +
 ----
 $ conda install ant autoconf make mpich-mpicc \
-                openjdk swig tk zsh
+                openjdk=21 swig tk zsh
 ----
 
 STC is compatible with OpenJDK and IBM Java, requiring Java 21.
@@ -198,18 +198,19 @@ $ cd swift-t-1.7.1
 3. Create a settings file by running:
 +
 ----
-$ ./dev/build/init-settings.sh
+$ dev/build/init-settings.sh
 ----
 +
 4. Edit the settings file: +dev/build/swift-t-settings.sh+
 +
-At a minimum, you should set the install directory with +SWIFT_T_PREFIX+
+You should set the install directory with +SWIFT_T_PREFIX+
 (the default will install to +/tmp+).
-On a standard system, no further configuration may be needed.
-In many cases, however, you will need to modify additional
+On a standard system, no further configuration may be needed,
+as the build scripts will discover tools from +PATH+, etc.
+In some cases, however, you will need to modify additional
 configuration settings so that all prerequisites can
-be correctly located and configured (see Section
-<<Build_configuration, Build configuration>>).
+be correctly located and configured
+(see Section <<Build_configuration, Build configuration>>).
 +
 A range of other settings are also available here:
 enabling/disabling features, debug or optimized builds, etc.
@@ -4608,38 +4609,38 @@ or +build-swift-t.sh+ to build them all.
 
 The following flags affect +build-*.sh+.
 
++-h+::
+Report a help message
+
 +-B+::
 Do not run the +bootstrap+ scripts, which rebuild the +configure+
 scripts.  Use this to build faster
 
 +-C+::
-Do not +configure+.  Enables +-B+.
+Do not +configure+.  Enables +-B+
 
 +-c+::
-Do not +make clean+.
+Do not +make clean+
 
 +-f+::
-Fast: same as +-BCc+.
-
-+-h+::
-Report a help message.
+Fast: same as +-BCc+
 
 +-m+::
-No +make+: +configure+ only.
+No +make+: +configure+ only
 
 +-q+::
-Reduce verbosity.  May be given more than once.
+Reduce verbosity.  May be given more than once
 
 +-s <M>+::
 Skip module +M+, where +M+ is +S+ for STC or +T+ for Turbine
 (including ADLB and c-utils).
-Useful with +-f+ when you know what needs to be rebuilt.
+Useful with +-f+ when you know what needs to be rebuilt
 
 +-v+::
-Increase verbosity.  May be given more than once.
+Increase verbosity.  May be given more than once
 
 +-y+::
-DrY run- do not +make install+.
+DrY run: do not +make install+
 
 === Build troubleshooting
 
@@ -4665,7 +4666,8 @@ these steps to resolve the problem:
 [[build_manual]]
 === Manual configuration
 
-+build-swift-t.sh+ and +swift-t-settings.sh+ provide a convenient way to
+Our +build-swift-t.sh+ and +swift-t-settings.sh+ scripts
+provide a convenient way to
 install Swift/T from the downloadable package or from a Git clone.
 However, this method does not allow full control over
 the configuration.  Swift/T is built with standard Ant (Java) and
@@ -4678,28 +4680,32 @@ distribution package or clone from
 https://github.com/swift-lang/swift-t[GitHub] and do:
 
 ----
-cd c-utils/code
-./configure ...
-make install
+$ cd c-utils/code
+$ ./configure ...
+$ make install
 
-cd ../../lb/code
-./configure ...
-make install
+$ cd ../../lb/code
+$ ./configure ...
+$ make install
 
-cd ../../turbine/code
-./configure ...
-make install
+$ cd ../../turbine/code
+$ ./configure ...
+$ make install
 
-cd ../../stc/code
-ant install -Ddist.dir=... -Dturbine.home=...
+$ cd ../../stc/code
+$ ant install -Ddist.dir=... -Dturbine.home=...
 ----
+
+NOTE: The +build-*.sh+ scripts perform these steps automatically;
+increasing their verbosity or
+tracing them with +set -x+ will illustrate their use.
 
 NOTE: Use +./configure --help+ and the link:sites.html[Sites Guide]
 for further options.
 
 To obtain the latest source from GitHub, do:
 ----
-git clone https://github.com/swift-lang/swift-t.git
+$ git clone https://github.com/swift-lang/swift-t.git
 ----
 
 ==== Makefile debugging

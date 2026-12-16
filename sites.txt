@@ -992,10 +992,20 @@ is an HPE Cray supercomputer at https://www.alcf.anl.gov[ALCF].
 *As of:* 2026-10-01
 
 . Use the +dev/build/build-swift-t.sh+ method as described in the
-link:./guide.html[Swift/T Guide].
+link:./guide.html#install_source[Swift/T Guide].
+. Add a SWIG, Tcl and JDK 21+ to +PATH+, such as from Anaconda.
++
+----
+$ conda install -c conda-forge swig tcl openjdk=21
+----
++
 . Edit +swift-t-settings.sh+:
-.. Load modules +oneapi mpich swig+
-.. Add a Tcl and JDK 21+ to +PATH+, such as from Anaconda.
+.. Load modules: +oneapi mpich+
+. Note: your SWIG must be compatible with your Tcl.
+On Aurora, +module swig+ requires Tcl 8,
+while modern Anaconda defaults to Tcl 9.
+You can run both SWIG and Tcl from Anaconda
+for the latest compatible packages.
 . Then build with +build-swift-t.sh+ .
 
 === Frontier

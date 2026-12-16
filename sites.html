@@ -4,7 +4,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en">
 <head>
 <meta http-equiv="Content-Type" content="application/xhtml+xml; charset=UTF-8" />
-<meta name="generator" content="AsciiDoc 10.2.0" />
+<meta name="generator" content="AsciiDoc 10.2.1" />
 <title>Swift/T Sites Guide</title>
 <style type="text/css">
 /* Shared CSS for AsciiDoc xhtml11 and html5 backends */
@@ -2146,8 +2146,17 @@ is an HPE Cray supercomputer at <a href="https://www.alcf.anl.gov">ALCF</a>.</p>
 <li>
 <p>
 Use the <code>dev/build/build-swift-t.sh</code> method as described in the
-<a href="./guide.html">Swift/T Guide</a>.
+<a href="./guide.html#install_source">Swift/T Guide</a>.
 </p>
+</li>
+<li>
+<p>
+Add a SWIG, Tcl and JDK 21+ to <code>PATH</code>, such as from Anaconda.
+</p>
+<div class="listingblock">
+<div class="content">
+<pre><code>$ conda install -c conda-forge swig tcl openjdk=21</code></pre>
+</div></div>
 </li>
 <li>
 <p>
@@ -2156,15 +2165,19 @@ Edit <code>swift-t-settings.sh</code>:
 <div class="olist loweralpha"><ol class="loweralpha">
 <li>
 <p>
-Load modules <code>oneapi mpich swig</code>
-</p>
-</li>
-<li>
-<p>
-Add a Tcl and JDK 21+ to <code>PATH</code>, such as from Anaconda.
+Load modules: <code>oneapi mpich</code>
 </p>
 </li>
 </ol></div>
+</li>
+<li>
+<p>
+Note: your SWIG must be compatible with your Tcl.
+On Aurora, <code>module swig</code> requires Tcl 8,
+while modern Anaconda defaults to Tcl 9.
+You can run both SWIG and Tcl from Anaconda
+for the latest compatible packages.
+</p>
 </li>
 <li>
 <p>
@@ -4660,7 +4673,7 @@ Run with:
 <div id="footer-text">
 Version 1.6.6<br />
 Last updated
- 2026-11-17 13:33:22 CST
+ 2026-12-16 15:42:05 CST
 </div>
 </div>
 </body>
