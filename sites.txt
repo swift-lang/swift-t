@@ -989,7 +989,7 @@ is an HPE Cray supercomputer at https://www.alcf.anl.gov[ALCF].
 
 ==== Build instructions
 
-*As of:* 2026-10-01
+*As of:* 2026-12-16
 
 . Use the +dev/build/build-swift-t.sh+ method as described in the
 link:./guide.html#install_source[Swift/T Guide].
