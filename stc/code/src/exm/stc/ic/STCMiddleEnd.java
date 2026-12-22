@@ -443,9 +443,23 @@ public class STCMiddleEnd {
                                           program.foreignFunctions()));
   }
 
+  /**
+   * Add an instruction to run an external application immediately.
+   * @param cmd the command to run
+   * @param args command line arguments
+   * @param inFiles local input file arguments
+   * @param outFiles local output file variables
+   * @param redirects redirections of stdin, stdout and stderr
+   * @param hasSideEffects true if the command has side effects
+   * @param deterministic true if the output depends only on the
+   *                      inputs
+   * @param execCx worker context that the command must run in,
+   *               i.e. the work type of the app function
+   */
   public void execExternal(Arg cmd, List<Arg> args, List<Arg> inFiles,
                           List<Var> outFiles, Redirects<Arg> redirects,
-                          boolean hasSideEffects, boolean deterministic) {
+                          boolean hasSideEffects, boolean deterministic,
+                          ExecContext execCx) {
     assert(Types.isStringVal(cmd));
 
     for (Var o: outFiles) {
@@ -458,7 +472,8 @@ public class STCMiddleEnd {
 
 
     currBlock().addInstruction(new ExecExternal(cmd, inFiles, outFiles,
-                      args, redirects, hasSideEffects, deterministic));
+                      args, redirects, hasSideEffects, deterministic,
+                      execCx));
   }
 
   public void initLocalOutFile(Var localOutFile, Arg fileName,

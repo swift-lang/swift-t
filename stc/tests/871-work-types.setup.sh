@@ -1,4 +1,7 @@
-export TURBINE_t0_WORKERS=1
+# Work type t0 is assigned no workers on purpose: this test checks
+# that Turbine reports that cleanly (issue #133).  Do not set
+# TURBINE_T0_WORKERS here.  (The lower case name that was set here
+# before is not read by Turbine, so it had no effect.)
 export PROCS=4
 
 # We request more ranks than a small CI runner has cores.  Open MPI

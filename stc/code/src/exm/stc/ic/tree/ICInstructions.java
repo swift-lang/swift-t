@@ -1657,6 +1657,10 @@ public class ICInstructions {
     }
   }
 
+  /**
+   * Run an external application immediately, in the worker
+   * context of the enclosing app function.
+   */
   public static class ExecExternal extends Instruction {
     private Arg cmd;
     private final ArrayList<Arg> inFiles;
@@ -1666,10 +1670,17 @@ public class ICInstructions {
     private final boolean hasSideEffects;
     private final boolean deterministic;
 
+    /** Worker context that the command must run in: the work
+     *  type of the enclosing app function, e.g. from @dispatch */
+    private final ExecContext execCx;
+
     public ExecExternal(Arg cmd, List<Arg> inFiles, List<Var> outFiles,
                List<Arg> args, Redirects<Arg> redirects,
-               boolean hasSideEffects, boolean deterministic) {
+               boolean hasSideEffects, boolean deterministic,
+               ExecContext execCx) {
       super(Opcode.EXEC);
+      assert(execCx.isAnyWorkContext());
+      this.execCx = execCx;
       this.cmd = cmd;
       this.inFiles = new ArrayList<Arg>(inFiles);
       this.outFiles = new ArrayList<Var>(outFiles);
@@ -1766,7 +1777,7 @@ public class ICInstructions {
 
     @Override
     public ExecTarget execMode() {
-      return ExecTarget.sync(ExecContext.defaultWorker());
+      return ExecTarget.sync(execCx);
     }
 
     @Override
@@ -1809,7 +1820,8 @@ public class ICInstructions {
     @Override
     public Instruction clone() {
       return new ExecExternal(cmd, inFiles, outFiles,
-              args, redirects, hasSideEffects, deterministic);
+              args, redirects, hasSideEffects, deterministic,
+              execCx);
     }
 
   }

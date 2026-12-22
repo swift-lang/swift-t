@@ -416,9 +416,11 @@ namespace eval turbine {
         foreach exec_name $exec_names {
             if { ( ! [ dict exists $n_workers_by_type $exec_name ] ) ||
                  [ dict get $n_workers_by_type $exec_name ] <= 0 } {
+                # The variable name is upper case, see turbine::init
+                set env_var "TURBINE_[ string toupper $exec_name ]_WORKERS"
                 turbine_fail "Custom work types error: " \
                         "Executor $exec_name has no assigned workers!\n" \
-                        "Set environment variable TURBINE_${exec_name}_WORKERS " \
+                        "Set environment variable $env_var " \
                         "to some number of workers."
             }
         }

@@ -504,8 +504,17 @@ public interface CompilerBackend {
       ExecTarget mode, TaskProps props);
 
   /**
-   * Generate command to run an external application immediately
-   * @param redirects
+   * Generate command to run an external application immediately.
+   * The work context that the command runs in is not needed here:
+   * the caller has already placed this code in that context.
+   * @param cmd the command to run
+   * @param args command line arguments
+   * @param outFiles local output file variables
+   * @param inFiles local input file arguments
+   * @param redirects redirections of stdin, stdout and stderr
+   * @param hasSideEffects true if the command has side effects
+   * @param deterministic true if the output depends only on the
+   *                      inputs
    */
   public void execExternal(Arg cmd, List<Arg> args,
            List<Var> outFiles, List<Arg> inFiles,

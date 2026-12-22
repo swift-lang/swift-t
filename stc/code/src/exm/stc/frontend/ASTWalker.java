@@ -2253,7 +2253,8 @@ public class ASTWalker {
     AsyncExecutor asyncExec = targetCx.workContext().asyncExecutor();
     if (asyncExec == null) {
       backend.execExternal(retrieved.cmd, beLocalArgs, beLocalInfiles, beLocalOutputs,
-                        beLocalRedirects, hasSideEffects, deterministic);
+                        beLocalRedirects, hasSideEffects, deterministic,
+                        targetCx);
     } else {
       String aeName = context.constructName("async-exec");
       Map<String, Arg> taskProps = new HashMap<String, Arg>();
