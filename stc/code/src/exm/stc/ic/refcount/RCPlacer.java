@@ -794,16 +794,21 @@ public class RCPlacer {
       for (Var v: cont.requiredVars(false)) {
         updateUses(v, tracker, varCandidates, varAccum);
       }
-      if (cont.isAsync() && rcType == RefCountType.READERS) {
+      if (cont.isAsync()) {
         for (PassedVar pv: cont.getPassedVars()) {
           if (!pv.writeOnly) {
             updateUses(pv.var, tracker, varCandidates, varAccum);
           }
         }
-      } else if (cont.isAsync() && rcType == RefCountType.WRITERS) {
-        for (Var v: cont.getKeepOpenVars()) {
-          updateUses(v, tracker, varCandidates, varAccum);
-        }
+      }
+    } else if (cont.isAsync()) {
+      // Writers: an async continuation holds a write reference to the
+      // variables it keeps open, which must not be dropped before the
+      // increment that passes it on.  Keep this outside the readers
+      // case above, or it is never reached.
+      assert(rcType == RefCountType.WRITERS);
+      for (Var v: cont.getKeepOpenVars()) {
+        updateUses(v, tracker, varCandidates, varAccum);
       }
     }
     // Foreach loops have increments attached to them,
