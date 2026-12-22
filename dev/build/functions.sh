@@ -91,8 +91,14 @@ run_bootstrap()
 
 common_args()
 {
+  # Make unrecognized configure options an error, not a warning
+  # that scrolls by: e.g., a missing space in EXTRA_ARGS once
+  # produced "--enable-server-profile--enable-fast".  Safe because
+  # no Swift/T configure.ac uses AC_CONFIG_SUBDIRS.
+  EXTRA_ARGS+=" --enable-option-checking=fatal"
+
   if (( SWIFT_T_OPT_BUILD )); then
-    EXTRA_ARGS+="--enable-fast"
+    EXTRA_ARGS+=" --enable-fast"
   fi
 
   if (( SWIFT_T_DEBUG_BUILD )); then
