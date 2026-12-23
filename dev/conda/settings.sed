@@ -69,7 +69,6 @@ s@.*PYTHON_EXE.*@PYTHON_EXE="$PREFIX/bin/python"@
 s@^export CC=mpicc@export CC=$PREFIX/bin/mpicc@
 s@^# export JAVA_HOME=.*@export JAVA_HOME=$PREFIX/lib/jvm@
 s@PARALLELISM=.*@PARALLELISM=4@
-s@ENABLE_CONDA_LINUX=.*@ENABLE_CONDA_LINUX="$ENABLE_CONDA_LINUX"@
 m4_ifelse(m4_getenv(ENABLE_R),`1',`m4_include(settings-R.sed)')
 
 # Local Variables:

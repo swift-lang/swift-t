@@ -66,11 +66,9 @@ then
     export MPICH_CC=clang
     export MPICH_CXX=clang++
   fi
-  export ENABLE_CONDA_LINUX=0
 else
   NULL="--null"
   ZT="--zero-terminated"
-  export ENABLE_CONDA_LINUX=1
   # Point the mpicc/mpicxx wrappers at the conda sysroot compilers.
   # With {{ compiler('c') }} the installed backend is
   # x86_64-conda-linux-gnu-{cc,c++}, but the mpich-mpicc wrapper defaults
