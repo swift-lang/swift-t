@@ -5,7 +5,7 @@ PYTHON CONFIG PY
 Generates Python build config paths needed to build Turbine with
 embedded Python interpreter support using Python sysconfig .
 
-Requires Python 2.6+
+Requires Python 3
 
 Usage:
   --list    Show all configuration variables available from sysconfig

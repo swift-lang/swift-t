@@ -12,3 +12,6 @@ swift-t-jvm
 
 # Debian work directory
 debian
+
+# Output of tests/python-versions.sh
+python-versions.d

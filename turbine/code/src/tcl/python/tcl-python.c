@@ -50,7 +50,9 @@
 
 #if HAVE_PYTHON==1
 
-static int   handle_python_exception(bool exceptions_are_errors);
+static int   handle_python_exception(bool exceptions_are_errors,
+                                     const char* source,
+                                     const char* name);
 static char* handle_python_exception_parallel(void);
 static int   handle_python_non_string(PyObject* o);
 
@@ -79,10 +81,13 @@ static char* mpi_impl = "SMPI";
 #error "Must specify MPI_IMPL!"
 #endif
 
-#define EXCEPTION(ee)                           \
-  {                                             \
-    *result = strdup(python_result_exception);  \
-    return handle_python_exception(ee);         \
+/** @param ee exceptions_are_errors
+    @param src the Python source that raised the exception
+    @param nm  the file name that the source was compiled under */
+#define EXCEPTION(ee, src, nm)                        \
+  {                                                   \
+    *result = strdup(python_result_exception);        \
+    return handle_python_exception(ee, src, nm);      \
   }
 
 static int
@@ -108,17 +113,47 @@ python_init(void)
   DEBUG_TCL_TURBINE("python: initializing...");
   Py_InitializeEx(1);
   main_module  = PyImport_AddModule("__main__");
-  if (main_module == NULL) return handle_python_exception(true);
+  if (main_module == NULL)
+    return handle_python_exception(true, NULL, NULL);
   main_dict = PyModule_GetDict(main_module);
-  if (main_dict == NULL) return handle_python_exception(true);
+  if (main_dict == NULL)
+    return handle_python_exception(true, NULL, NULL);
   local_dict = PyDict_New();
-  if (local_dict == NULL) return handle_python_exception(true);
+  if (local_dict == NULL)
+    return handle_python_exception(true, NULL, NULL);
 
   initialized = true;
   return TCL_OK;
 }
 
+/** Size of a buffer for a Python source file name */
+#define PYTHON_NAME_SIZE 48
+
 /**
+   Compile and run Python source in the main namespace, like
+   PyRun_String(), but under a unique file name.  If the source
+   raises an exception, the file name lets the exception report
+   show the source lines (see python_exception_text()).
+   @param source: Python source
+   @param start: Py_file_input or Py_eval_input
+   @param name: Output buffer of PYTHON_NAME_SIZE for the file name
+   @return New reference to the result, or NULL on exception
+ */
+static PyObject*
+python_run(const char* source, int start, char* name)
+{
+  static unsigned long count = 0;
+  snprintf(name, PYTHON_NAME_SIZE, "<swift-t python %lu>", ++count);
+  PyObject* co = Py_CompileString(source, name, start);
+  if (co == NULL) return NULL;
+  PyObject* result = PyEval_EvalCode(co, main_dict, local_dict);
+  Py_DECREF(co);
+  return result;
+}
+
+/**
+   Run Python code, then evaluate an expression to get a string.
+   Public so that the C tests can call it.
    @param persist: If true, retain the Python interpreter,
                    else finalize it
    @param exceptions_are_errors: If true, abort on Python exception
@@ -127,12 +162,13 @@ python_init(void)
    @param result: Store result pointer here
    @return Tcl return code
  */
-static int
+int
 python_eval(bool persist, bool exceptions_are_errors,
             const char* code, const char* expr, char** result)
 {
   int rc;
   char* s = python_result_default;
+  char name[PYTHON_NAME_SIZE];
 
   // Initialize:
   rc = python_init();
@@ -140,14 +176,14 @@ python_eval(bool persist, bool exceptions_are_errors,
 
   // Execute code:
   DEBUG_TCL_TURBINE("python: code: %s", code);
-  PyRun_String(code, Py_file_input, main_dict, local_dict);
-  if (PyErr_Occurred()) EXCEPTION(exceptions_are_errors);
+  PyObject* r = python_run(code, Py_file_input, name);
+  if (r == NULL) EXCEPTION(exceptions_are_errors, code, name);
+  Py_DECREF(r);
 
   // Evaluate expression:
   DEBUG_TCL_TURBINE("python: expr: %s", expr);
-  PyObject* o = PyRun_String(expr, Py_eval_input,
-                             main_dict, local_dict);
-  if (o == NULL) EXCEPTION(exceptions_are_errors);
+  PyObject* o = python_run(expr, Py_eval_input, name);
+  if (o == NULL) EXCEPTION(exceptions_are_errors, expr, name);
 
   // Convert Python result to C string
   rc = PyArg_Parse(o, "s", &s);
@@ -269,44 +305,152 @@ handle_python_non_string(PyObject* o)
   return TCL_ERROR;
 }
 
-/** @return A Tcl return code */
+/**
+   Make the source of Python code available to the traceback
+   machinery under the given file name, so that exception reports
+   can show the source lines.
+   The error indicator must be clear.
+ */
+static void
+python_register_source(const char* name, const char* source)
+{
+  PyObject* lc    = PyImport_ImportModule("linecache");
+  PyObject* cache = NULL;
+  PyObject* text  = NULL;
+  PyObject* lines = NULL;
+  PyObject* entry = NULL;
+  if (lc    != NULL) cache = PyObject_GetAttrString(lc, "cache");
+  if (cache != NULL) text  = PyUnicode_FromString(source);
+  if (text != NULL)
+    lines = PyObject_CallMethod(text, "splitlines", "O", Py_True);
+  if (lines != NULL)
+    entry = Py_BuildValue("(nOOs)", (Py_ssize_t) strlen(source),
+                          Py_None, lines, name);
+  if (entry != NULL) PyDict_SetItemString(cache, name, entry);
+  Py_XDECREF(entry);
+  Py_XDECREF(lines);
+  Py_XDECREF(text);
+  Py_XDECREF(cache);
+  Py_XDECREF(lc);
+  PyErr_Clear();
+}
+
+/** Undo python_register_source() */
+static void
+python_unregister_source(const char* name)
+{
+  PyObject* lc = PyImport_ImportModule("linecache");
+  PyObject* cache = NULL;
+  if (lc != NULL) cache = PyObject_GetAttrString(lc, "cache");
+  if (cache != NULL) PyDict_DelItemString(cache, name);
+  Py_XDECREF(cache);
+  Py_XDECREF(lc);
+  PyErr_Clear();
+}
+
+/**
+   Format the current Python exception as the traceback module
+   does: the stack with source lines and error locations, chained
+   exceptions, notes, exception groups, and (Python 3.12 and up)
+   suggestions such as "Did you mean".  Clears the error indicator.
+   @param name: The file name that the code was compiled under,
+                or NULL
+   @param source: The Python source, or NULL.
+                  If given, the report shows source lines.
+   @return Malloc'd string: the report.  If the report could not
+           be formatted, only the exception type and message.
+ */
+static char*
+python_exception_text(const char* name, const char* source)
+{
+  // Take the exception out of the error indicator first:
+  // other Python calls are not safe while it is set.
+  PyObject* exc  = NULL;
+  PyObject* type = NULL;
+  PyObject* tb   = NULL;
+  #if PY_VERSION_HEX >= 0x030c0000
+  exc = PyErr_GetRaisedException();
+  #else
+  PyErr_Fetch(&type, &exc, &tb);
+  PyErr_NormalizeException(&type, &exc, &tb);
+  if (tb != NULL && exc != NULL) PyException_SetTraceback(exc, tb);
+  #endif
+
+  if (name != NULL && source != NULL)
+    python_register_source(name, source);
+
+  char* result = NULL;
+  PyObject* mod  = PyImport_ImportModule("traceback");
+  PyObject* list = NULL;
+  if (mod != NULL && exc != NULL)
+    list = PyObject_CallMethod(mod, "format_exception", "O", exc);
+  if (list != NULL)
+  {
+    PyObject* empty  = PyUnicode_FromString("");
+    PyObject* joined = PyUnicode_Join(empty, list);
+    const char* c = NULL;
+    if (joined != NULL) c = PyUnicode_AsUTF8(joined);
+    if (c != NULL) result = strdup(c);
+    Py_XDECREF(joined);
+    Py_XDECREF(empty);
+    Py_DECREF(list);
+  }
+  PyErr_Clear();
+
+  if (result == NULL)
+  {
+    // Fall back to the exception type and message
+    PyObject* str = (exc == NULL) ? NULL : PyObject_Str(exc);
+    const char* c = (str == NULL) ? NULL : PyUnicode_AsUTF8(str);
+    result = strdup(c != NULL ? c : "(could not format exception)");
+    Py_XDECREF(str);
+    PyErr_Clear();
+  }
+
+  if (name != NULL && source != NULL)
+    python_unregister_source(name);
+
+  Py_XDECREF(mod);
+  Py_XDECREF(exc);
+  Py_XDECREF(type);
+  Py_XDECREF(tb);
+  return result;
+}
+
+/** Print each line of text with the EXCEPTION: prefix */
+static void
+python_print_exception_text(const char* text)
+{
+  const char* p = text;
+  while (*p != '\0')
+  {
+    const char* eol = strchr(p, '\n');
+    size_t n = (eol == NULL) ? strlen(p) : (size_t) (eol - p);
+    printf("EXCEPTION: ");
+    fwrite(p, 1, n, stdout);
+    printf("\n");
+    if (eol == NULL) break;
+    p = eol + 1;
+  }
+  fflush(stdout);
+}
+
+/**
+   Report the current Python exception on stdout
+   @param name, source: see python_exception_text()
+   @return A Tcl return code
+ */
 static int
-handle_python_exception(bool exceptions_are_errors)
+handle_python_exception(bool exceptions_are_errors,
+                        const char* source, const char* name)
 {
   printf("\n");
   printf("PYTHON EXCEPTION:\n");
   fflush(stdout);
 
-  #if PY_MAJOR_VERSION >= 3
-  int size = 4096;
-  char buffer1[size];
-  char buffer2[size];
-  memset(buffer1, 0, size);
-  FILE* errs = fmemopen(buffer1, size, "r+");
-
-  PyObject *exc,*val,*tb;
-  PyErr_Fetch(&exc, &val, &tb);
-  PyObject_Print(exc, errs, Py_PRINT_RAW);
-  fprintf(errs, "\n");
-  PyObject_Print(val, errs, Py_PRINT_RAW);
-  fprintf(errs, "\n");
-
-  rewind(errs);
-  while (fgets(buffer2, size, errs) != NULL)
-  {
-    int n = strlen(buffer2);
-    if (n == 0) continue;
-    printf("EXCEPTION: ");
-    fwrite(buffer2, 1, n, stdout);
-    fflush(stdout);
-  }
-  fclose(errs);
-
-  #else // Python 2
-
-  PyErr_Print();
-
-  #endif
+  char* text = python_exception_text(name, source);
+  python_print_exception_text(text);
+  free(text);
 
   if (exceptions_are_errors)
     return TCL_ERROR;
@@ -323,36 +467,9 @@ handle_python_exception_parallel()
   python_parallel_error_code = 1;
   strcpy(python_parallel_error_string, "EXCEPTION!");
 
-  #if PY_MAJOR_VERSION >= 3
-  int size = 4096;
-  char buffer1[size];
-  char buffer2[size];
-  memset(buffer1, 0, size);
-  FILE* errs = fmemopen(buffer1, size, "r+");
-
-  PyObject *exc,*val,*tb;
-  PyErr_Fetch(&exc, &val, &tb);
-  PyObject_Print(exc, errs, Py_PRINT_RAW);
-  fprintf(errs, "\n");
-  PyObject_Print(val, errs, Py_PRINT_RAW);
-  fprintf(errs, "\n");
-
-  rewind(errs);
-  while (fgets(buffer2, size, errs) != NULL)
-  {
-    int n = strlen(buffer2);
-    if (n == 0) continue;
-    printf("EXCEPTION: ");
-    fwrite(buffer2, 1, n, stdout);
-    fflush(stdout);
-  }
-  fclose(errs);
-
-  #else // Python 2
-
-  PyErr_Print();
-
-  #endif
+  char* text = python_exception_text(NULL, NULL);
+  python_print_exception_text(text);
+  free(text);
 
   // Return this to SWIG:
   return strdup("PYTHON PARALLEL EXCEPTION (see above)");

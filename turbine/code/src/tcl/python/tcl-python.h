@@ -23,4 +23,24 @@
 
 #pragma once
 
+#include <stdbool.h>
+
+#include <tcl.h>
+
 void tcl_python_init(Tcl_Interp* interp);
+
+/**
+   Run Python code, then evaluate an expression to get a string.
+   Only available when Turbine is configured with Python.
+   This is public so that the C tests can call it.
+   @param persist If true, retain the Python interpreter,
+                  else finalize it
+   @param exceptions_are_errors If true, return TCL_ERROR on a
+                                Python exception, else TCL_OK
+   @param code The multiline string of Python code
+   @param expr A Python expression to be evaluated to the result
+   @param result Store a malloc'd result string here
+   @return A Tcl return code
+ */
+int python_eval(bool persist, bool exceptions_are_errors,
+                const char* code, const char* expr, char** result);
