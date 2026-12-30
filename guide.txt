@@ -3236,6 +3236,64 @@ Global variables and other state in Python will be accessible from
 task to task.  When using Numpy, always use +python_persist()+, as
 Numpy cannot be re-initialized.
 
+===== Names and functions
+
+Swift/T runs the code argument the way Python's built-in +exec()+ runs
+code when it is given two separate dictionaries, one for _globals_ and
+one for _locals_.  Python's documentation says that the code is then
+executed "as if it were embedded in a class definition".  At the top
+level of your code, assignments, +import+ statements, and +def+
+statements store their names in the locals dictionary, but a function
+looks up names in the globals dictionary.  As a result, *a function
+defined in your code cannot see the other names defined at the top
+level of the same code*: other functions, variables, or imported
+modules.  The top-level code itself can use all of them.  This applies
+to both +python()+ and +python_persist()+.
+
+For example, this fails with +NameError: name 'c' is not defined+:
+
+----
+string s = python("def c(): return 'c'\ndef b(): return c()\n", "b()");
+----
+
+as does a function that uses a module imported at the top level:
+
+----
+import os
+def f(): return os.sep
+----
+
+Any of these changes makes the code work:
+
+* Define the helper inside the function that uses it:
++
+----
+def b():
+  def c(): return 'c'
+  return c()
+----
+
+* Import the module inside the function:
++
+----
+def f():
+  import os
+  return os.sep
+----
+
+* Declare the shared names +global+ before defining them, so that they
+  are stored in the globals dictionary:
++
+----
+global c, b
+def c(): return 'c'
+def b(): return c()
+----
+
+Code that uses its own names without defining functions, such as
++import os+ followed by +x = os.sep+, needs none of this.
+
+[[python_exceptions]]
 ===== Exceptions
 
 Normally, uncaught exceptions are caught by Swift/T, reported via a
@@ -3244,6 +3302,32 @@ exceptions, provide an optional 3rd argument to +python()+ or
 +python_persist()+: +exceptions_are_errors=false+.  The exception
 stack trace will still be reported, but the function will return
 successfully with value +"&#95;&#95;EXCEPTION&#95;&#95;"+.
+
+The report is formatted by Python's +traceback+ module.  It is the
+same for an exception in the code argument and in the expression
+argument.  It shows each stack frame with the line number, the
+function name, and the source line.  The code is shown as
++<swift-t python N>+, where _N_ counts the Python code snippets that
+have run in that process.  Each line is prefixed with +EXCEPTION:+.
+For example, for
++python("def f():\n  return 1/0\nf()\n")+ with Python 3.14:
+
+----
+PYTHON EXCEPTION:
+EXCEPTION: Traceback (most recent call last):
+EXCEPTION:   File "<swift-t python 1>", line 3, in <module>
+EXCEPTION:     f()
+EXCEPTION:     ~^^
+EXCEPTION:   File "<swift-t python 1>", line 2, in f
+EXCEPTION:     return 1/0
+EXCEPTION:            ~^~
+EXCEPTION: ZeroDivisionError: division by zero
+Turbine: Error in Python code!
+----
+
+What exactly the report contains depends on the Python version.
+All versions include the stack with source lines, chained exceptions,
+and the exception message.
 
 ===== Additional packages
 
@@ -3255,11 +3339,8 @@ NOTE: To use this, Turbine must be <<build_python,configured and
 compiled with Python enabled>>.  This feature is implemented by
 linking to Python as a shared library, enabling better performance
 than calling the +python+ program (which may be done by using a normal
-Swift <<app_functions,app function>>).  Error messages for minor
-Python coding mistakes may be badly mangled and refer to missing
-Python symbols- refer to the first error in the Python stack trace.
-Due to the Python C API, error reports may be slightly better for the
-code argument and worse in the expression argument.
+Swift <<app_functions,app function>>).  Python errors are reported
+with a full stack trace, see <<python_exceptions,Exceptions>>.
 
 [[python_shutdown]]
 ===== Python shutdown
