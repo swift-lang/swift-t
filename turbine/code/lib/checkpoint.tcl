@@ -45,10 +45,15 @@ namespace eval turbine {
   # TURBINE_XPT_RELOAD: colon-separated list of files to reload
   # TURBINE_XPT_FLUSH: flush mode
   # TURBINE_XPT_INDEX_MAX: max size in bytes
+  # If neither TURBINE_XPT_FILE nor TURBINE_XPT_RELOAD is set,
+  # checkpointing is DISABLED, and ADLB is not initialized for it:
+  # this costs nothing at run time.
+  # Always sets xpt_mode, so that xpt_lookup_enabled and
+  # xpt_write_enabled work, even if checkpointing is not built in.
   proc xpt_init2 { } {
     variable xpt_mode
 
-    if { ! [ adlb::xpt_enabled ] } return 
+    set xpt_mode DISABLED
 
     # Defaults
     # Default to periodic_flush
@@ -74,6 +79,15 @@ namespace eval turbine {
       if { ! [ string is integer $xpt_index_max ] } {
         error "TURBINE_XPT_INDEX_MAX must be integer: \"${xpt_index_max}\""
       }
+    }
+
+    # Checkpointing was not requested: stay DISABLED.
+    if { $xpt_filename == "" && [ llength $xpt_reload ] == 0 } return
+
+    if { ! [ adlb::xpt_enabled ] } {
+      error "Checkpointing was requested with TURBINE_XPT_FILE or\
+             TURBINE_XPT_RELOAD, but it is not enabled in this\
+             build of Turbine"
     }
 
     adlb::xpt_init $xpt_filename $flush_mode $xpt_index_max

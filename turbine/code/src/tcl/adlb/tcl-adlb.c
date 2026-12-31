@@ -5014,17 +5014,16 @@ ADLB_Xpt_Init_Cmd(ClientData cdata, Tcl_Interp *interp,
   }
   const char *flush_policy_s = Tcl_GetString(objv[2]);
   adlb_xpt_flush_policy flush_policy;
-  if (strcmp(flush_policy_s, "no_flush"))
+  if (strcmp(flush_policy_s, "no_flush") == 0)
   {
     flush_policy = ADLB_NO_FLUSH;
   }
-  else if (strcmp(flush_policy_s, "periodic_flush"))
+  else if (strcmp(flush_policy_s, "periodic_flush") == 0)
   {
     flush_policy = ADLB_PERIODIC_FLUSH;
   }
-  else if (strcmp(flush_policy_s, "always_flush"))
+  else if (strcmp(flush_policy_s, "always_flush") == 0)
   {
-
     flush_policy = ADLB_ALWAYS_FLUSH;
   }
   else
