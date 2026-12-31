@@ -81,10 +81,13 @@ public class Main {
     }
 
 
+    // Check the output before doing any work (issue #23)
+    File finalOutput = selectOutputFile(stcArgs);
+    checkOutputFile(finalOutput);
+
     boolean preprocess = preprocessEnabled(logger);
     File inputFile = setupInputFile(logger, preprocess, stcArgs);
     PrintStream icOutput = setupICOutput();
-    File finalOutput = selectOutputFile(stcArgs);
 
     // Use intermediate file so we don't create invalid output in case of
     // compilation errors
@@ -315,15 +318,51 @@ public class Main {
     }
   }
 
+  /**
+   * Check that the final output file can be written, so that we
+   * fail before compiling.  Does not open or truncate the file,
+   * so special files like /dev/stdout are fine.
+   * On failure, report the error and exit with ERROR_IO.
+   * The file is not deleted: it may be the user's.
+   * @param output The final output file
+   */
+  private static void checkOutputFile(File output) {
+    String problem = null;
+    if (output.isDirectory()) {
+      problem = "is a directory";
+    } else if (output.exists()) {
+      if (!output.canWrite()) {
+        problem = "permission denied";
+      }
+    } else {
+      File parent = output.getAbsoluteFile().getParentFile();
+      if (parent == null || !parent.isDirectory()) {
+        problem = "directory does not exist";
+      } else if (!parent.canWrite()) {
+        problem = "directory not writable";
+      }
+    }
+    if (problem != null) {
+      System.err.println("stc: cannot write output file: " +
+                         output + " (" + problem + ")");
+      System.exit(ExitCode.ERROR_IO.code());
+    }
+  }
+
+  /**
+   * Open a file for buffered output.
+   * On failure, report the error and exit with ERROR_IO.
+   * @param outfile The file to open: created or truncated
+   * @return The new stream
+   */
   private static OutputStream openForOutput(File outfile) {
     try {
       FileOutputStream stream = new FileOutputStream(outfile);
       return new BufferedOutputStream(stream);
     } catch (FileNotFoundException e) {
-      e.printStackTrace();
-      System.err.println("Unexpected error opening " +
-                         outfile.getAbsolutePath() + " for output.") ;
-      System.exit(1);
+      System.err.println("stc: cannot open for output: " +
+                         e.getMessage());
+      System.exit(ExitCode.ERROR_IO.code());
       return null;
     }
   }
@@ -412,20 +451,26 @@ public class Main {
 
 
   /**
-   * Copy input file to output file.  In event of failure, throw a fatal error
-   * @param inputFile
-   * @param output
+   * Copy input file to output file.
+   * On failure, report the error and throw STCFatal with ERROR_IO.
+   * @param inputFile The file to copy, normally a temporary
+   * @param output The final output file
    */
   private static void copyToOutput(File inputFile, File output) {
-    try {
-      // Use output stream since it interacts between with non-seekable
-      // devices such as /dev/stdout
-      PrintStream outStream = new PrintStream(new FileOutputStream(output));
+    // Use output stream since it interacts better with non-seekable
+    // devices such as /dev/stdout
+    // Not a PrintStream: it would hide the cause of write errors
+    try (OutputStream outStream = new FileOutputStream(output)) {
       FileUtils.copyFile(inputFile, outStream);
+    } catch (FileNotFoundException e) {
+      // The message contains the file name and the reason
+      System.err.println("stc: cannot write output file: " +
+                         e.getMessage());
+      throw new STCFatal(ExitCode.ERROR_IO.code());
     } catch (IOException e) {
-      System.out.println("Error copying " + inputFile);
-      e.printStackTrace();
-      throw new STCFatal(1);
+      System.err.println("stc: error writing output file: " +
+                         output + ": " + e.getMessage());
+      throw new STCFatal(ExitCode.ERROR_IO.code());
     }
   }
 
