@@ -17,8 +17,10 @@ package exm.stc.frontend;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -56,6 +58,8 @@ public class VariableUsageInfo {
 
   private final HashMap<String, VInfo> vars;
   private final ArrayList<Violation> violations;
+  /** Dependencies between variables assigned in this scope */
+  private final DependencyCycles dependencies = new DependencyCycles();
 
   public VariableUsageInfo() {
     vars = new HashMap<String, VInfo>();
@@ -75,6 +79,28 @@ public class VariableUsageInfo {
 
   public VInfo lookupVariableInfo(String name) {
     return this.vars.get(name);
+  }
+
+  /**
+   * Record that a variable is assigned, whenever this scope is
+   * executed, an expression that certainly waits for the given
+   * variables.  See {@link DependencyCycles}
+   * @param context the location of the assignment
+   * @param name the assigned variable
+   * @param deps the variables that the expression waits for
+   */
+  public void addDependencies(Context context, String name,
+                              Collection<String> deps) {
+    dependencies.add(context, name, deps);
+  }
+
+  /**
+   * Called once all usage info for this scope is collected: add an
+   * error for each circular dependency between the variables
+   * assigned in this scope (issue #4)
+   */
+  public void detectCycles() {
+    violations.addAll(dependencies.findCycles());
   }
 
   public Violation declare(Context context, String name,
@@ -180,9 +206,14 @@ public class VariableUsageInfo {
     if (nested.size() == 0) {
       return;
     }
-    // Add all violations in
+    // Add all violations in.  A loop body is merged with itself, so
+    // add the violations of each scope only once
+    Set<VariableUsageInfo> added = Collections.newSetFromMap(
+        new IdentityHashMap<VariableUsageInfo, Boolean>());
     for (VariableUsageInfo vu: nested) {
-      this.violations.addAll(vu.getViolations());
+      if (added.add(vu)) {
+        this.violations.addAll(vu.getViolations());
+      }
     }
 
 

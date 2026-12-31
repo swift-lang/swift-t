@@ -18,6 +18,7 @@ package exm.stc.frontend;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,10 @@ import exm.stc.common.exceptions.InvalidWriteException;
 import exm.stc.common.exceptions.STCRuntimeError;
 import exm.stc.common.exceptions.UserException;
 import exm.stc.common.exceptions.VariableUsageException;
+import exm.stc.common.lang.FnID;
+import exm.stc.common.lang.ForeignFunctions;
+import exm.stc.common.lang.ForeignFunctions.SpecialFunction;
+import exm.stc.common.lang.Operators;
 import exm.stc.common.lang.Types;
 import exm.stc.common.lang.Types.TupleType;
 import exm.stc.common.lang.Types.Type;
@@ -43,6 +48,8 @@ import exm.stc.common.lang.Var.DefType;
 import exm.stc.common.lang.Var.VarProvenance;
 import exm.stc.common.util.Pair;
 import exm.stc.common.util.StackLite;
+import exm.stc.frontend.Context.FnOverload;
+import exm.stc.frontend.Context.FnProp;
 import exm.stc.frontend.LoadedModules.LocatedModule;
 import exm.stc.frontend.VariableUsageInfo.Violation;
 import exm.stc.frontend.VariableUsageInfo.ViolationType;
@@ -158,6 +165,7 @@ class VariableUsageAnalyzer {
     // After having collected data for block, check for unread/unwritten vars
     syncFilePos(fnContext, mainModule.ast);
     topLevelVui.detectVariableMisuse(fnContext, false);
+    topLevelVui.detectCycles();
 
     reportErrors("at program top level", topLevelVui);
     LogHelper.debug(context, "analyzer: done: top level");
@@ -341,6 +349,8 @@ class VariableUsageAnalyzer {
       syncFilePos(context, block);
       vu1.detectVariableMisuse(context, true);
     }
+    // Statements in a block are all executed: a cycle is a deadlock
+    vu1.detectCycles();
     VariableUsageInfo vu = vu1;
 
     if (block.getVariableUsage() != null) {
@@ -420,6 +430,10 @@ class VariableUsageAnalyzer {
               " was declared and assigned");
         walkExpr(context, vu, assignExpr);
         vu.assign(context, var.getName(), AssignOp.ASSIGN);
+        // walkExpr() moved the position into the expression
+        syncFilePos(context, tree);
+        addDependencies(context, vu, var.getName(), var.getType(),
+                        assignExpr);
       }
     }
   }
@@ -467,8 +481,144 @@ class VariableUsageAnalyzer {
         }
 
         singleAssignment(context, vu, lVal, assignments.op);
+
+        // One whole variable from one expression (not, e.g., the
+        // outputs of a function with several outputs)
+        if (lVals.size() == 1 && lVal.indices.isEmpty() &&
+            assignments.op == AssignOp.ASSIGN) {
+          addDependencies(context, vu, lVal.var.name(),
+                          lVal.var.type(), rVal);
+        }
       }
     }
+  }
+
+  /**
+   * Record, for detection of circular dependencies, the variables
+   * that the assignment of a scalar variable certainly waits for
+   * (issue #4)
+   * @param name the assigned variable
+   * @param type its type
+   * @param rVal the assigned expression
+   */
+  private void addDependencies(Context context, VariableUsageInfo vu,
+                               String name, Type type, SwiftAST rVal) {
+    if (!Types.isScalarFuture(type)) {
+      return;
+    }
+    vu.addDependencies(context, name,
+                       strictScalarReads(context, vu, rVal));
+  }
+
+  /**
+   * Find the scalar variables that an expression certainly waits
+   * for: those reached from the root through operators, except
+   * && and ||, which may be short-circuited, and through the
+   * arguments of calls to functions that wait for all their inputs
+   * (see {@link #strictCall(Context, SwiftAST)}).  Other expressions
+   * are not searched: e.g., a composite function may assign its
+   * output before it reads its input, and array and struct members
+   * are not tracked.
+   * @param vu the variable usage info for the enclosing scope
+   * @param expr the expression
+   * @return the variable names, in order found
+   */
+  private static Set<String> strictScalarReads(Context context,
+                                VariableUsageInfo vu, SwiftAST expr) {
+    Set<String> result = new LinkedHashSet<String>();
+    StackLite<SwiftAST> nodes = new StackLite<SwiftAST>();
+    nodes.push(expr);
+    while (!nodes.isEmpty()) {
+      SwiftAST node = nodes.pop();
+      switch (node.getType()) {
+        case ExMParser.VARIABLE: {
+          String name = node.child(0).getText();
+          VariableUsageInfo.VInfo vi = vu.lookupVariableInfo(name);
+          if (vi != null && Types.isScalarFuture(vi.getType())) {
+            result.add(name);
+          }
+          break;
+        }
+        case ExMParser.OPERATOR: {
+          int op = node.child(0).getType();
+          if (op != ExMParser.AND && op != ExMParser.OR) {
+            // Skip the first child, which is the operator name
+            for (int i = 1; i < node.getChildCount(); i++) {
+              nodes.push(node.child(i));
+            }
+          }
+          break;
+        }
+        case ExMParser.CALL_FUNCTION: {
+          if (strictCall(context, node)) {
+            // The arguments, as in walkExpr()
+            SwiftAST args = node.child(1);
+            for (int i = 0; i < args.getChildCount(); i++) {
+              SwiftAST arg = args.child(i);
+              if (arg.getType() == ExMParser.KW_ARGUMENT) {
+                nodes.push(arg.child(1));
+              } else {
+                nodes.push(arg);
+              }
+            }
+          }
+          break;
+        }
+        default:
+          // Literal, or not certainly waited for
+          break;
+      }
+    }
+    return result;
+  }
+
+  /**
+   * Whether a function call certainly waits for all its arguments.
+   * True if every overload of the function is:
+   * an app function, which waits for all its inputs;
+   * a builtin with inline Tcl only, called through a wrapper that
+   * waits for all its inputs (see
+   * {@link exm.stc.ic.WrapUtil#buildWaitVars});
+   * or a builtin equivalent to an operator other than && or ||.
+   * False for composite functions, which may assign an output before
+   * reading an input, for builtins implemented by a Tcl function,
+   * which waits for inputs as it chooses, for intrinsic and special
+   * functions (e.g., size()), and for unknown names.
+   * @param call a CALL_FUNCTION tree
+   */
+  private static boolean strictCall(Context context, SwiftAST call) {
+    SwiftAST fTree = call.child(0);
+    if (fTree.getType() == ExMParser.DEPRECATED) {
+      fTree = fTree.child(0);
+    }
+    List<FnOverload> overloads = context.lookupFunction(
+                                                   fTree.getText());
+    if (overloads == null || overloads.isEmpty()) {
+      return false;
+    }
+    ForeignFunctions foreign = context.getForeignFunctions();
+    for (FnOverload overload: overloads) {
+      FnID id = overload.id;
+      if (context.isIntrinsic(id) ||
+          foreign.isSpecialImpl(id, SpecialFunction.values())) {
+        return false;
+      }
+      boolean strict;
+      if (context.hasFunctionProp(id, FnProp.APP) ||
+          context.hasFunctionProp(id, FnProp.WRAPPED_BUILTIN)) {
+        strict = true;
+      } else if (context.hasFunctionProp(id, FnProp.BUILTIN) &&
+                 foreign.hasOpEquiv(id)) {
+        strict = !Operators.isShortCircuitable(
+                                         foreign.getOpEquiv(id));
+      } else {
+        strict = false;
+      }
+      if (!strict) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private void singleAssignment(Context context, VariableUsageInfo vu,
