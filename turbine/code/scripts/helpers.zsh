@@ -29,6 +29,7 @@ GB=$(( 1024*MB ))
   ${*}
 }
 
+TIME_FMT_S="%D{%s}"
 DATE_FMT_S="%D{%Y-%m-%d} %D{%H:%M:%S}"
 log()
 # General-purpose log line

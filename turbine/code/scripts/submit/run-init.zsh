@@ -228,7 +228,7 @@ fi
 
 if [[ ! -f ${SCRIPT} ]] abort "Could not find script: ${SCRIPT}"
 
-START=$( date +%s )
+START=${(%)TIME_FMT_S}
 
 if (( ${PROCS} == 0 ))
 then

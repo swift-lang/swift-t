@@ -153,7 +153,7 @@ then
   cqwait ${JOB_ID}
 fi
 
-STOP=$( date +%s )
+STOP=${(%)TIME_FMT_S}
 TOTAL_TIME=$( tformat $(( STOP-START )) )
 declare TOTAL_TIME
 
