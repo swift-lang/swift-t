@@ -212,6 +212,9 @@ export ARGS="${*}"
 
 if [[ ${SETTINGS} != 0 ]]
 then
+  # The user library path that turbine-config.sh used
+  turbine_path_get
+  USER_PATH_CONFIG="${REPLY}"
   print "sourcing: ${SETTINGS}"
   if ! source ${SETTINGS}
   then
@@ -219,6 +222,8 @@ then
     return 1
   fi
   print "done: ${SETTINGS}"
+  # The settings may set SWIFT_PATH etc.: update TCLLIBPATH
+  turbine_user_path_update "${USER_PATH_CONFIG}"
 fi
 
 [[ -f ${SCRIPT} ]] || abort "Could not find script: ${SCRIPT}"

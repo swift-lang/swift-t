@@ -453,3 +453,34 @@ _log_path()
   print ${v}:
   print -l ${(Ps.:.)v} | nl
 }
+
+turbine_path_get()
+# Print the Swift/T user library path: the first of SWIFT_PATH,
+# TURBINE_PATH, or TURBINE_USER_LIB that is set, as used by
+# turbine-config.sh .  Each is a space-separated list.
+{
+  REPLY="${SWIFT_PATH:-${TURBINE_PATH:-${TURBINE_USER_LIB:-}}}"
+}
+
+turbine_user_path_update()
+# turbine-config.sh puts the user library path in TCLLIBPATH.  If
+# the user path changed since then, e.g., in a scheduler settings
+# script, replace the old entries in TCLLIBPATH with the new ones,
+# at the front (issue #17).  Other TCLLIBPATH entries are kept.
+# $1: the user path when turbine-config.sh was sourced
+{
+  local OLD=${1:-}
+  turbine_path_get
+  local NEW="${REPLY}"
+  if [[ ${NEW} == ${OLD} ]] return
+  local W
+  local -a L
+  L=( ${=TCLLIBPATH} )
+  for W in ${=OLD}
+  do
+    # Remove W: the value of W is matched literally
+    L=( ${L:#${W}} )
+  done
+  L=( ${=NEW} ${L} )
+  export TCLLIBPATH=${(j: :)L}
+}
