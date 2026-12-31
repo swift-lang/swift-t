@@ -226,7 +226,7 @@ then
   turbine_user_path_update "${USER_PATH_CONFIG}"
 fi
 
-[[ -f ${SCRIPT} ]] || abort "Could not find script: ${SCRIPT}"
+if [[ ! -f ${SCRIPT} ]] abort "Could not find script: ${SCRIPT}"
 
 START=$( date +%s )
 
