@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 """
 Tool to visualize state of ADLB data based on ADLB debug information
 """
@@ -62,8 +62,9 @@ def get_datum(id_, create=True):
     datums[id_] = datum
   return datum
 
-ID_REGEX = re.compile("<(\d*)>")
-FILE_REF_REGEX = re.compile("status:<(\d*)> filename:<(\d*)> mapped:(\d)")
+ID_REGEX = re.compile(r"<(\d*)>")
+FILE_REF_REGEX = re.compile(
+  r"status:<(\d*)> filename:<(\d*)> mapped:(\d)")
 STRUCT_ELEM = re.compile("{([^{}]*)}={([^{}]*)}")
 STRUCT_START = re.compile("^[A-Za-z_]*: {.*")
 CONTAINER_ELEM = re.compile("\"([^\"]*)\"={([^{}]*)}")
@@ -75,11 +76,11 @@ def refs_from_val(type, value):
   """
   # Proceed based on type, or pattern matching
   if type == "ref" or ( type is None and ID_REGEX.match(value) ):
-    return [(None, long(ID_REGEX.match(value).group(1)))]
+    return [(None, int(ID_REGEX.match(value).group(1)))]
   elif type == "file_ref" or (type is None and FILE_REF_REGEX.match(value)):
     match = FILE_REF_REGEX.match(value)
-    return [("status", long(match.group(1))),
-            ("filename", long(match.group(2)))]
+    return [("status", int(match.group(1))),
+            ("filename", int(match.group(2)))]
   elif type == "struct" or (type is None and STRUCT_START.match(value)):
     result = []
     for match in STRUCT_ELEM.finditer(value):
@@ -109,7 +110,7 @@ def add_in_edges():
   """
   Add in all of the reverse edges in the graph
   """
-  for d in datums.itervalues():
+  for d in datums.values():
     for sub, v in d.references:
       get_datum(v).add_in_edge(d.id)
 
@@ -129,14 +130,14 @@ for line in fileinput.input():
         match = ALLOC_REGEX.match(tok)
         if match:
           name, id_ = match.groups()
-          id_ = long(id_)
+          id_ = int(id_)
           d = get_datum(id_)
           d.name = name
     elif line.find("ADLB: Create <") >= 0:
       match = CREATE_REGEX.search(line)
       if match:
         id_, type_, r, w = match.groups()
-        id_ = long(id_)
+        id_ = int(id_)
         r = int(r)
         w = int(w)
         d = get_datum(id_)
@@ -147,27 +148,27 @@ for line in fileinput.input():
       match = CREATE_CONTAINER_REGEX.search(line)
       if match:
         id_, kt, vt = match.groups()
-        id_ = long(id_)
+        id_ = int(id_)
         w = int(w)
         d = get_datum(id_)
         d.key_type = kt
         d.val_type = vt
     elif REFCOUNT_REGEX.search(line) is not None:
       rc_type, id, rc = REFCOUNT_REGEX.search(line).groups()
-      d = get_datum(long(id))
+      d = get_datum(int(id))
       if rc_type == "read":
         d.read_rc = int(rc)
       elif rc_type == "write":
         d.write_rc = int(rc)
       else:
-        print "Unknown rc type " + rc_type
+        print("Unknown rc type " + rc_type)
     elif GC_REGEX.search(line) is not None:
-      id = long(GC_REGEX.search(line).group(1))
+      id = int(GC_REGEX.search(line).group(1))
       d = get_datum(id)
       d.freed = True
     elif DATA_STORE_REGEX.search(line) is not None:
       id, subscript, val = DATA_STORE_REGEX.search(line).groups()
-      d = get_datum(long(id))
+      d = get_datum(int(id))
       if subscript is None:
         d.set_value(val)
       else:
@@ -178,7 +179,7 @@ for line in fileinput.input():
       match = LEAK_REGEX.search(line)
       if match:
         id_, type_, r, w, val = match.groups()
-        id_ = long(id_)
+        id_ = int(id_)
         r = int(r)
         w = int(w)
       
@@ -192,17 +193,17 @@ for line in fileinput.input():
     #  -> store
     #  -> refcount
     #  -> add in pending rules
-  except Exception, e:
-    print e
-    print "Error parsing line: " + line
+  except Exception as e:
+    print(e)
+    print("Error parsing line: " + line)
 
 add_in_edges()
 
 
 def print_graph():
   for id, datum in sorted(datums.items()):
-    print "<%ld>(\"%s\", %s) => %s" % (
-          datum.id, datum.name, datum.type, str(datum.references))
+    print("<%ld>(\"%s\", %s) => %s" % (
+          datum.id, datum.name, datum.type, str(datum.references)))
 
 def node_label(datum, show_rc=False):
   label = "<%ld>" % datum.id
@@ -233,7 +234,7 @@ def draw_graph(only_leaked=False, show_rc=False, datums_to_render=None):
   G.node_attr['style'] = "filled"
 
   if datums_to_render is None:
-    datums_to_render = datums.values()
+    datums_to_render = list(datums.values())
 
 
   datum_ids = set([d.id for d in datums_to_render])
@@ -285,20 +286,21 @@ def get_connected(datum_id, radius=None):
   return result
 
 show_rc = False
-print "Turbine Vis Tool"
-print "================"
+print("Turbine Vis Tool")
+print("================")
 while True:
-  print
-  print "Menu:"
-  print "l) Leak check view"
-  print "d) Full data view"
-  print "d <id> [<radius>]) Data view of things connected to <id>, with optional radius"
-  print "rc) Enable showing of reference counts"
-  print "no-rc) Disable showing of reference counts"
-  print "p) Print graph"
-  print "q) Quit"
-  print "?",
-  choice = raw_input().lower()
+  print()
+  print("Menu:")
+  print("l) Leak check view")
+  print("d) Full data view")
+  print("d <id> [<radius>]) Data view of things connected to <id>,"
+        " with optional radius")
+  print("rc) Enable showing of reference counts")
+  print("no-rc) Disable showing of reference counts")
+  print("p) Print graph")
+  print("q) Quit")
+  print("?", end=' ')
+  choice = input().lower()
   choice_toks = choice.split()
   if len(choice_toks) == 1:
     choice = choice_toks[0]
@@ -315,26 +317,26 @@ while True:
     elif choice == "q":
       break
     else:
-      print "Invalid choice '%s'" % choice
+      print("Invalid choice '%s'" % choice)
   elif choice_toks[0] == "d" and len(choice_toks) in (2, 3):
     try:
-      input_id = long(choice_toks[1])
+      input_id = int(choice_toks[1])
     except ValueError:
-      print "Expected integer data id, but got %s" % (choice_toks[1])
+      print("Expected integer data id, but got %s" % (choice_toks[1]))
       continue
     d = get_datum(input_id, create=False)
     if d is None:
-      print "Datum <%ld> not found" % input_id
+      print("Datum <%ld> not found" % input_id)
       continue
     radius = None
     if (len(choice_toks) == 3):
       try:
         radius = int(choice_toks[2])
       except ValueError:
-        print "Expected integer radius"
+        print("Expected integer radius")
         continue
     datums_to_render = get_connected(input_id, radius=radius)
     draw_graph(show_rc=show_rc, datums_to_render=datums_to_render)
   else:
-    print "Invalid choice '%s'" % choice
+    print("Invalid choice '%s'" % choice)
 

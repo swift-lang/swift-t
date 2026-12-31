@@ -1,4 +1,4 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env python3
 import sys
 
 files = sys.argv[1:]
@@ -49,19 +49,19 @@ for file in files:
     catVals[cat] = l
 
 for cat in order:
-  print cat, "&",
+  print(cat, "&", end=' ')
 
-print "\\\\"
+print("\\\\")
 
 for level in range(len(files)):
-  print level + 1,
+  print(level + 1, end=' ')
   tot = 0
   for cat in order:
     val = catVals[cat][level]
     tot +=val
-    print "&", '%.1f' % (float(val)/1000) ,
-  print "&", '%.1f' % (float(tot) / 1000)
-  print "\\\\"
+    print("&", '%.1f' % (float(val)/1000), end=' ')
+  print("&", '%.1f' % (float(tot) / 1000))
+  print("\\\\")
     #print cat,
     #for cv in catVals[cat]:
     #  print "&", cv,

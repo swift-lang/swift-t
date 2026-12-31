@@ -1,4 +1,4 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env python3
 import sys
 
 files = sys.argv[1:]
@@ -19,13 +19,14 @@ for file in files:
     for line in open(file).readlines():
       toks = line.split()
       if len(toks) != 2:
-        print >> sys.stderr, "Bad line: %s" % repr(toks)
+        print("Bad line: %s" % repr(toks), file=sys.stderr)
       else:
         k, v = toks
         vals[k] = v
         keys.add(k)
-  except Exception, e:
-    print >> sys.stderr, "Error in line \"%s\" of file %s" % (line, file)
+  except Exception as e:
+    print("Error in line \"%s\" of file %s" % (line, file),
+          file=sys.stderr)
     raise e
 
 

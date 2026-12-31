@@ -1,4 +1,4 @@
-#!/usr/bin/env python2.7
+#!/usr/bin/env python3
 import fileinput
 import re
 import sys
@@ -30,15 +30,16 @@ for line in fileinput.input():
     op = match.group(1)
     count = int(match.group(2))
     if debug:
-      print "op: %s count: %d" % (op, count)
+      print("op: %s count: %d" % (op, count))
 
     prev_count = opcounts.get(op, 0)
     opcounts[op] = prev_count + count
 
 if (len(opcounts) == 0):
-  print >> sys.stderr, 'No counter output found, is ADLB_PERF_COUNTERS enabled'
+  print('No counter output found, is ADLB_PERF_COUNTERS enabled',
+        file=sys.stderr)
 
 sorted_opcounts = sorted(opcounts.items())
 
 for op, count in sorted_opcounts:
-  print op, count
+  print(op, count)
