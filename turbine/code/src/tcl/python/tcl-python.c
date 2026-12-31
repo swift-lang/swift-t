@@ -37,6 +37,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #include <mpi.h>
 #include <tcl.h>
@@ -90,6 +91,75 @@ static char* mpi_impl = "SMPI";
     return handle_python_exception(ee, src, nm);      \
   }
 
+/**
+   Set PYTHONHOME to the Python that Turbine was configured with
+   (PYTHON_PREFIX), before Python is initialized.
+
+   Python locates its standard library by searching PATH for
+   python3.  Another installation of the same version may be found
+   first, giving the wrong standard library (issue #1).
+
+   Does nothing if the user has set PYTHONHOME: the user's value is
+   used.  If the configured prefix no longer exists (e.g., the
+   Python was moved or removed, or this is another machine), prints
+   a warning and leaves PYTHONHOME alone, so that Python searches
+   PATH as it normally does.  The warning is suppressed by
+   TURBINE_PYTHON_CHECK=0 .  If TURBINE_PYTHON_CHECK is not an
+   integer, that is a user error and the program ends.
+
+   PYTHONHOME is only read during initialization: the caller must
+   call python_unset_home() afterwards, so that child processes
+   (e.g., apps that run another Python) do not inherit it.
+   @return true iff PYTHONHOME was set here
+ */
+static bool
+python_set_home(void)
+{
+  // A malformed value is a user error: end the program
+  int check;
+  bool b = getenv_integer("TURBINE_PYTHON_CHECK", 1, &check);
+  if (!b)
+  {
+    printf("Invalid TURBINE_PYTHON_CHECK='%s'\n",
+           getenv("TURBINE_PYTHON_CHECK"));
+    exit(1);
+  }
+
+  if (getenv("PYTHONHOME") != NULL)
+    return false;
+  if (access(PYTHON_PREFIX, R_OK|X_OK) != 0)
+  {
+    if (check != 0)
+      fprintf(stderr,
+              "turbine: warning: the Python used to configure "
+              "Turbine is not accessible:\n"
+              "         %s\n"
+              "         Using the Python that is found in PATH, "
+              "which may not match\n"
+              "         the Python library.  Set PYTHONHOME to "
+              "choose a Python installation\n"
+              "         (disable this warning with "
+              "TURBINE_PYTHON_CHECK=0).\n",
+              PYTHON_PREFIX);
+    return false;
+  }
+  setenv("PYTHONHOME", PYTHON_PREFIX, 0);
+  return true;
+}
+
+/**
+   Undo python_set_home() after Python is initialized, including
+   in the copy of the environment that Python made.
+ */
+static void
+python_unset_home(void)
+{
+  unsetenv("PYTHONHOME");
+  /* os.environ would be passed on by subprocess: */
+  PyRun_SimpleString("__import__('os').environ"
+                     ".pop('PYTHONHOME', None)");
+}
+
 static int
 python_init(void)
 {
@@ -111,7 +181,10 @@ python_init(void)
   dlopen(python_lib_name, RTLD_NOW | RTLD_GLOBAL);
 
   DEBUG_TCL_TURBINE("python: initializing...");
+  bool set_home = python_set_home();
   Py_InitializeEx(1);
+  if (set_home)
+    python_unset_home();
   main_module  = PyImport_AddModule("__main__");
   if (main_module == NULL)
     return handle_python_exception(true, NULL, NULL);

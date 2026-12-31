@@ -486,10 +486,15 @@ then
     then
       AC_MSG_ERROR([Failed to execute $PY_CFG --lib-name])
     fi
+    if ! PYTHON_PREFIX=$( $PY_CFG --prefix)
+    then
+      AC_MSG_ERROR([Failed to execute $PY_CFG --prefix])
+    fi
     AC_MSG_RESULT([Python enabled.  The compiler flags are:])
     AC_MSG_RESULT([  Python include flags: ${PYTHON_INCLUDE_FLAGS}])
     AC_MSG_RESULT([  Python lib flags:     ${PYTHON_LIB_FLAGS}])
     AC_MSG_RESULT([  Python lib dir:       ${PYTHON_LIBDIR}])
+    AC_MSG_RESULT([  Python prefix:        ${PYTHON_PREFIX}])
     AC_DEFINE_UNQUOTED([HAVE_PYTHON],$HAVE_PYTHON,[Enables Python])
     AC_SUBST(HAVE_PYTHON)
     AC_SUBST(PYTHON_INCLUDE_FLAGS)
@@ -498,6 +503,8 @@ then
     AC_SUBST(PYTHON_NAME)
     AC_DEFINE_UNQUOTED([PYTHON_NAME],"$PYTHON_NAME",
                        [Provides Python name])
+    AC_DEFINE_UNQUOTED([PYTHON_PREFIX],"$PYTHON_PREFIX",
+                       [Python installation used as PYTHONHOME])
 else
     AC_MSG_RESULT([Python disabled.])
 fi

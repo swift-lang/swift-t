@@ -82,6 +82,21 @@ expect_since()
   fi
 }
 
+# PYTHONHOME (issue #1): Unless the user set PYTHONHOME, Turbine
+# uses the configured Python, even if another is first in PATH,
+# and does not leave PYTHONHOME set for child processes
+if [[ -z ${PYTHONHOME:-} ]]
+then
+  CONFIGURED=$( grep -a '^CONFIGURED_PREFIX: ' ${OUTPUT} | \
+                head -1 | cut -d ' ' -f 2- )
+  expect "^PYTHON_PREFIX: ${CONFIGURED}$" \
+         "Python prefix is the configured prefix"
+  expect '^PYTHONHOME_AFTER: unset$' \
+         "PYTHONHOME not left set after initialization"
+else
+  echo "PYTHONHOME is set by the user: not checking the prefix"
+fi
+
 # Always: the stack, with source lines, and chained exceptions
 expect 'Traceback \(most recent call last\)' "traceback header"
 expect 'File "<swift-t python [0-9]+>", line [0-9]+, in nest_c' \

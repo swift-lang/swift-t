@@ -28,7 +28,7 @@ debug = False
 
 CONFIG_NAMES = [
     'include-dir', 'include-flags',
-    'lib-dir', 'lib-name', 'lib-flags',
+    'lib-dir', 'lib-name', 'lib-flags', 'prefix',
     'version', 'version-major', 'version-minor', 'version-suffix']
 
 
@@ -73,6 +73,12 @@ def get_config_value(name):
         libs += sysconfig.get_config_var('LIBS').split()
         libs += sysconfig.get_config_var('SYSLIBS').split()
         value = " ".join(libs)
+    elif name == 'prefix':
+        # The installation that holds the standard library, even
+        # when run from a virtual environment (cf. sys.prefix).
+        # Used by Turbine as PYTHONHOME.  An activated virtual
+        # environment is still found by Python via PATH.
+        value = sys.base_prefix
     elif name == 'version':
         value = sysconfig.get_python_version()
     elif name == 'version-major':

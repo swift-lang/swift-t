@@ -51,6 +51,15 @@ static const testcase cases[] =
     "import sys\n"
     "print('PYTHON_VERSION: %d.%d' % sys.version_info[:2])\n",
     false },
+  /* Turbine sets PYTHONHOME to the configured Python unless the
+     user set it, and removes it again after initialization.
+     The checker compares this with CONFIGURED_PREFIX (issue #1) */
+  { "home",
+    "import sys, os\n"
+    "print('PYTHON_PREFIX: %s' % sys.base_prefix)\n"
+    "print('PYTHONHOME_AFTER: %s' %\n"
+    "      os.environ.get('PYTHONHOME', 'unset'))\n",
+    false },
   /* Three nested calls: closures, so that the lookups work with
      the separate local dictionary that Turbine uses */
   { "nested",
@@ -88,6 +97,7 @@ int
 main(void)
 {
 #if HAVE_PYTHON==1
+  printf("CONFIGURED_PREFIX: %s\n", PYTHON_PREFIX);
   int ncases = sizeof(cases) / sizeof(cases[0]);
   for (int i = 0; i < ncases; i++)
   {
