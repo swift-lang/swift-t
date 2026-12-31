@@ -3764,6 +3764,12 @@ of +i+ may be any Swift integer.
 
 This annotation is applied to the leaf task call.
 
+==== Checkpoint
+
+The +@checkpoint+ annotation on a function definition saves the
+results of its calls so that a restarted program can reuse them.
+This feature is experimental: see <<checkpointing,Checkpointing>>.
+
 [[location]]
 ==== Location
 
@@ -4062,6 +4068,10 @@ Either variable name may be used.
 +TURBINE_USER_LIB+::
 Alias for +SWIFT_PATH+.  Deprecated but retained for compatibility.
 
++TURBINE_XPT_FILE+, +TURBINE_XPT_RELOAD+, ...::
+Experimental checkpointing settings: see
+<<checkpointing,Checkpointing>>.
+
 anchor:env_swift_tmp[]
 
 +SWIFT_TMP+::
@@ -4278,6 +4288,93 @@ trace: Hello World
 
 The +-t f:hosts.txt+ combination uses the
 <<swift-t-t,Turbine pass-through>>.
+
+[[checkpointing]]
+=== Checkpointing
+
+WARNING: Checkpointing is experimental.  It is disabled by default
+and has not been regularly tested in recent releases.
+
+Swift/T can save the results of selected function calls to a
+checkpoint file.  When the program is run again, calls with the same
+arguments are restored from the checkpoint instead of being executed
+again.  This allows a long workflow to be restarted after a failure
+without repeating completed work.
+
+==== Building with checkpointing
+
+Checkpointing requires zlib, and support in ADLB and Turbine.  In
++swift-t-settings.sh+, set:
+
+----
+ENABLE_XPT=1
+ENABLE_ZLIB=1
+----
+
+This passes +--enable-checkpoint+ to the ADLB and Turbine
++configure+ scripts.  If zlib is not in a standard location, set
++ZLIB_INSTALL+ as well.
+
+==== Marking functions
+
+Add the +@checkpoint+ annotation to a function definition:
+
+----
+@checkpoint
+(int o) f(int i)
+{
+  o = i + 1;
+}
+----
+
+The annotation may be used on composite functions, leaf functions,
+and inline Tcl functions.  Arguments and outputs may be scalars,
+blobs, arrays, and bags.  The checkpoint key is the function name and
+the values of its arguments, so checkpointed functions should
+be deterministic and should not have side effects that must be
+repeated.
+
+A program with +@checkpoint+ functions runs normally, without
+checkpointing, unless one of the environment variables below is set.
+
+==== Running with checkpointing
+
+Checkpointing is controlled by these
+<<turbine_env,environment variables>>:
+
++TURBINE_XPT_FILE+::
+The checkpoint file to write.
+
++TURBINE_XPT_RELOAD+::
+Colon-separated list of checkpoint files to reload at startup.  This
+may be combined with +TURBINE_XPT_FILE+ to reload previous results
+and write new ones.
+
++TURBINE_XPT_FLUSH+::
+When to flush the checkpoint file: +no_flush+, +periodic_flush+, or
++always_flush+.  Default: +periodic_flush+.
+
++TURBINE_XPT_INDEX_MAX+::
+Maximum size in bytes of a checkpoint entry kept in the in-memory
+index.  Default: 1048576 (1 MB).
+
+If checkpointing is requested with +TURBINE_XPT_FILE+ or
++TURBINE_XPT_RELOAD+ but Turbine was built without it, the program
+stops with an error.
+
+Checkpoint files are reloaded by the workers, which then wait for
+each other before the program starts.  For example:
+
+----
+# First run: write checkpoints
+$ export TURBINE_XPT_FILE=run1.xpt
+$ swift-t -n 4 workflow.swift
+# The run fails partway through ...
+# Restart: reuse the completed results and save new ones
+$ export TURBINE_XPT_RELOAD=run1.xpt
+$ export TURBINE_XPT_FILE=run2.xpt
+$ swift-t -n 4 workflow.swift
+----
 
 === Performance enhancements
 
