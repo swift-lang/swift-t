@@ -18,12 +18,12 @@
 namespace eval turbine {
 
     proc python { persist exceptions_are_errors code expression } {
-        if { [ catch {
+        try {
             set result [ python::eval $persist $exceptions_are_errors \
                              $code $expression ]
-        } e ] } {
+        } on error { e } {
             puts $e
-            turbine_error "Error in Python code!"
+            turbine_error "Turbine: Error in Python code!"
         }
         return $result
     }
