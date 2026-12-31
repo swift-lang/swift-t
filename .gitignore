@@ -65,3 +65,6 @@ changelog
 
 # The Swift/T Debian distribution
 swift-t-debs-*.tgz
+
+# Python junk
+__pycache__
