@@ -4830,12 +4830,22 @@ To build Swift/T with Python, either:
  +--enable-python+ argument to +configure+.
  See +./configure --help+ for further options.
 
-* When running, you may need to set +PYTHONPATH+ to the installation
-  directory.  For example:
-+
-----
-export PYTHONPATH=$HOME/Python-2.7.6/lib/python2.7
-----
+* When running, Turbine sets +PYTHONHOME+ to the Python installation
+  that it was configured with (the Python found in +PATH+ or given by
+  +--with-python-exe+ ).  Otherwise, Python would locate its standard
+  library by searching +PATH+ for +python3+, which may find another
+  installation (such as the system Python in +/usr/bin+) and cause
+  library errors.  If you set +PYTHONHOME+ yourself, your value is
+  used instead.  Turbine removes +PYTHONHOME+ from the environment
+  once Python is started, so programs that you run from Swift/T (such
+  as <<app_functions,app functions>> that run another Python) are not
+  affected.  An activated virtual environment (its +python3+ first in
+  +PATH+) is still used by Python.  If the configured installation is
+  not accessible when running (it was moved or removed, or you are on
+  another machine), Turbine prints a warning and Python searches
+  +PATH+ as usual: set +PYTHONHOME+ to choose an installation.  This
+  warning may be disabled with +TURBINE_PYTHON_CHECK=0+ .  Set
+  +PYTHONPATH+ as desired for additional packages.
 
 [[build_r]]
 ==== R
